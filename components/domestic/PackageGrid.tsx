@@ -1,0 +1,280 @@
+"use client";
+
+import { useEffect, useState } from "react";
+
+const WISHLIST_KEY = "destination-travels-wishlist";
+
+const packages = [
+  {
+    destination: "Himachal Pradesh",
+    title: "Enchanting Himachal",
+    duration: "5 Days / 4 Nights",
+    price: "₹18,999",
+    badge: "Best Seller",
+    idealFor: "Families & Couples",
+    image:
+      "https://images.unsplash.com/photo-1626621341517-bbf3d9990a23?auto=format&fit=crop&w=1200&q=85",
+    highlights: ["Scenic stays", "Local sightseeing", "Private transfers"],
+    href: "/domestic/himachal-pradesh",
+    mood: "Mountains · Nature · Adventure",
+  },
+  {
+    destination: "Goa",
+    title: "The Goan Escape",
+    duration: "4 Days / 3 Nights",
+    price: "₹15,999",
+    badge: "Family Favourite",
+    idealFor: "Families & Friends",
+    image:
+      "https://images.unsplash.com/photo-1512343879784-a960bf40e7f2?auto=format&fit=crop&w=1200&q=85",
+    highlights: ["Beach resort", "Breakfast included", "Sightseeing tour"],
+    href: "/domestic/goa",
+    mood: "Beach · Relaxation · Fun",
+  },
+  {
+    destination: "Leh–Ladakh",
+    title: "Land of High Passes",
+    duration: "6 Days / 5 Nights",
+    price: "₹27,999",
+    badge: "Adventure Pick",
+    idealFor: "Friends & Explorers",
+    image:
+      "https://images.pexels.com/photos/34998365/pexels-photo-34998365/free-photo-of-scenic-road-through-ladakh-mountains-in-summer.jpeg?auto=compress&cs=tinysrgb&w=1600",
+    highlights: ["Mountain stays", "Local experiences", "Scenic transfers"],
+    href: "/domestic/ladakh",
+    mood: "Adventure · Road Trip · Mountains",
+  },
+];
+
+type WishlistItem = {
+  destination: string;
+  title: string;
+  duration: string;
+  badge: string;
+  price: string;
+  image: string;
+  href: string;
+  mood: string;
+};
+
+export default function PackageGrid() {
+  const [wishlist, setWishlist] = useState<WishlistItem[]>([]);
+  const [wishlistReady, setWishlistReady] = useState(false);
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(WISHLIST_KEY);
+
+      if (saved) {
+        const parsed = JSON.parse(saved);
+
+        setWishlist(Array.isArray(parsed) ? parsed : []);
+      }
+    } catch {
+      setWishlist([]);
+    } finally {
+      setWishlistReady(true);
+    }
+  }, []);
+
+  const toggleWishlist = (tourPackage: (typeof packages)[number]) => {
+    if (!wishlistReady) return;
+
+    const isSaved = wishlist.some(
+      (item) => item.href === tourPackage.href
+    );
+
+    const wishlistItem: WishlistItem = {
+      destination: tourPackage.destination,
+      title: tourPackage.title,
+      duration: tourPackage.duration,
+      badge: tourPackage.badge,
+      price: tourPackage.price,
+      image: tourPackage.image,
+      href: tourPackage.href,
+      mood: tourPackage.mood,
+    };
+
+    const nextWishlist = isSaved
+      ? wishlist.filter((item) => item.href !== tourPackage.href)
+      : [...wishlist, wishlistItem];
+
+    setWishlist(nextWishlist);
+
+    try {
+      window.localStorage.setItem(
+        WISHLIST_KEY,
+        JSON.stringify(nextWishlist)
+      );
+
+      window.dispatchEvent(new Event("wishlist-updated"));
+    } catch {
+      // Keep the UI usable even if localStorage is unavailable.
+    }
+  };
+
+  return (
+    <section
+      id="domestic-packages"
+      className="relative overflow-hidden bg-white py-24"
+    >
+      <div className="pointer-events-none absolute -left-40 bottom-0 h-96 w-96 rounded-full bg-amber-100/70 blur-3xl" />
+      <div className="pointer-events-none absolute -right-40 top-20 h-96 w-96 rounded-full bg-sky-100/70 blur-3xl" />
+
+      <div className="relative mx-auto max-w-7xl px-6 lg:px-10">
+        <div className="text-center">
+          <div className="flex items-center justify-center gap-3">
+            <span className="h-px w-10 bg-amber-500" />
+
+            <p className="text-sm font-semibold uppercase tracking-[0.35em] text-amber-500">
+              Curated holidays
+            </p>
+
+            <span className="h-px w-10 bg-amber-500" />
+          </div>
+
+          <h2 className="mx-auto mt-5 max-w-3xl text-4xl font-bold leading-tight tracking-tight text-slate-900 md:text-5xl">
+            Holidays designed around
+            <span className="text-amber-500"> how you travel.</span>
+          </h2>
+
+          <p className="mx-auto mt-5 max-w-2xl text-lg leading-8 text-slate-600">
+            Thoughtfully planned journeys with comfortable stays, memorable
+            experiences and room to make every trip your own.
+          </p>
+        </div>
+
+        <div className="mt-14 grid gap-8 lg:grid-cols-3">
+          {packages.map((tourPackage) => {
+            const isSaved = wishlist.some(
+              (item) => item.href === tourPackage.href
+            );
+
+            return (
+              <article
+                key={tourPackage.title}
+                className="group overflow-hidden rounded-[2rem] border border-slate-200 bg-white shadow-lg transition-all duration-500 hover:-translate-y-2 hover:shadow-2xl"
+              >
+                <div className="relative h-72 overflow-hidden">
+                  <img
+                    src={tourPackage.image}
+                    alt={tourPackage.title}
+                    className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-110"
+                  />
+
+                  <div className="absolute inset-0 bg-gradient-to-t from-slate-950/70 via-transparent to-transparent" />
+
+                  <div className="absolute left-5 top-5 rounded-full bg-amber-400 px-4 py-2 text-xs font-bold uppercase tracking-[0.12em] text-slate-950 shadow-lg">
+                    {tourPackage.badge}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => toggleWishlist(tourPackage)}
+                    aria-label={
+                      isSaved
+                        ? `Remove ${tourPackage.title} from wishlist`
+                        : `Save ${tourPackage.title} to wishlist`
+                    }
+                    aria-pressed={isSaved}
+                    className={`absolute right-5 top-5 z-20 flex h-11 w-11 items-center justify-center rounded-full border text-xl backdrop-blur-md transition-all duration-300 hover:scale-110 ${
+                      isSaved
+                        ? "border-rose-300 bg-gradient-to-br from-rose-500 to-pink-500 text-white shadow-[0_8px_25px_rgba(244,63,94,0.35)]"
+                        : "border-white/30 bg-slate-950/25 text-white hover:border-rose-200 hover:bg-rose-50 hover:text-rose-500"
+                    }`}
+                  >
+                    {isSaved ? "♥" : "♡"}
+                  </button>
+
+                  <div className="absolute bottom-5 left-5 text-white">
+                    <p className="text-xs font-semibold uppercase tracking-[0.25em] text-amber-300">
+                      {tourPackage.destination}
+                    </p>
+
+                    <h3 className="mt-2 text-2xl font-bold">
+                      {tourPackage.title}
+                    </h3>
+                  </div>
+                </div>
+
+                <div className="p-6">
+                  <div className="flex flex-wrap gap-2">
+                    <span className="rounded-full bg-slate-100 px-3 py-2 text-xs font-medium text-slate-700">
+                      📅 {tourPackage.duration}
+                    </span>
+
+                    <span className="rounded-full bg-slate-100 px-3 py-2 text-xs font-medium text-slate-700">
+                      👥 {tourPackage.idealFor}
+                    </span>
+                  </div>
+
+                  <div className="mt-6 grid grid-cols-1 gap-3">
+                    {tourPackage.highlights.map((highlight) => (
+                      <div
+                        key={highlight}
+                        className="flex items-center gap-3 text-sm text-slate-600"
+                      >
+                        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-amber-100 text-xs text-amber-700">
+                          ✓
+                        </span>
+
+                        {highlight}
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="mt-7 flex items-end justify-between gap-4 border-t border-slate-200 pt-6">
+                    <div>
+                      <p className="text-xs uppercase tracking-[0.18em] text-slate-500">
+                        Starting from
+                      </p>
+
+                      <p className="mt-1 text-2xl font-bold text-slate-950">
+                        {tourPackage.price}
+                      </p>
+
+                      <p className="text-xs text-slate-500">per person</p>
+                    </div>
+
+                    <div className="flex flex-col gap-2 sm:flex-row">
+                      <a
+                        href={tourPackage.href}
+                        className="rounded-full border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-slate-900 transition-all duration-300 hover:-translate-y-1 hover:border-slate-950 hover:bg-slate-950 hover:text-white"
+                      >
+                        View trip
+                      </a>
+
+                      <a
+                        href={`https://wa.me/919418041414?text=${encodeURIComponent(
+                          `Hi, I would like to know more about the ${tourPackage.title} package.`
+                        )}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="rounded-full bg-slate-950 px-5 py-3 text-sm font-semibold text-white transition-all duration-300 hover:-translate-y-1 hover:bg-amber-400 hover:text-slate-950"
+                      >
+                        Enquire now
+                      </a>
+                    </div>
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+
+        <div className="mt-12 text-center">
+          <a
+            href="/#trip-planner"
+            className="group inline-flex items-center gap-3 rounded-full border border-slate-300 bg-white px-7 py-4 font-semibold text-slate-900 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-slate-950 hover:bg-slate-950 hover:text-white hover:shadow-xl"
+          >
+            Create a custom holiday
+
+            <span className="transition-transform duration-300 group-hover:translate-x-1">
+              →
+            </span>
+          </a>
+        </div>
+      </div>
+    </section>
+  );
+}
