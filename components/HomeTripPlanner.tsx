@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
+import { supabase } from "@/lib/supabase";
 
 const WHATSAPP_NUMBER = "919418041414";
 
@@ -185,6 +186,13 @@ export default function HomeTripPlanner() {
 
   const [selectedPreferences, setSelectedPreferences] = useState<string[]>([]);
 
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState("");
+  const [submitted, setSubmitted] = useState(false);
+
   const today = useMemo(() => {
     const currentDate = new Date();
     const year = currentDate.getFullYear();
@@ -239,7 +247,13 @@ export default function HomeTripPlanner() {
     setDuration("");
     setBudget("");
     setSelectedPreferences([]);
+    setName("");
+    setEmail("");
+    setPhone("");
     setIsPreparing(false);
+    setIsSubmitting(false);
+    setSubmitError("");
+    setSubmitted(false);
   };
 
   const openPlanner = () => {
@@ -351,22 +365,78 @@ ${preferenceText}
 Please suggest the most suitable destinations and packages for me.`;
   };
 
-  const sendToWhatsApp = (skipPreferences = false) => {
+  const buildTravelSummary = (skipPreferences = false) => {
+    const preferenceText =
+      skipPreferences || selectedPreferences.length === 0
+        ? "No specific preferences selected"
+        : selectedPreferences.join(", ");
+
+    const travelTimingText =
+      travelDateType === "exact"
+        ? formatTravelDate(travelDate)
+        : `Flexible - ${formatTravelMonth(travelMonth)}`;
+
+    return {
+      preferenceText,
+      travelTimingText,
+      totalTravellers: adults + children + infants,
+    };
+  };
+
+  const submitEnquiry = async () => {
+    if (isSubmitting || submitted) return;
+
+    setIsSubmitting(true);
+    setSubmitError("");
+
+    const { preferenceText, travelTimingText, totalTravellers } =
+      buildTravelSummary(false);
+
+    const message = `Travel Vibe Enquiry
+Vibe: ${selectedVibe}
+Adults: ${adults}
+Children: ${children}
+Infants: ${infants}
+Travel Timing: ${travelTimingText}
+Duration: ${duration}
+Travel Style: ${budget}
+Preferences: ${preferenceText}`;
+
+    const travelDateValue =
+      travelDateType === "exact" ? travelDate : travelMonth;
+
+    const { error } = await supabase.from("enquiries").insert({
+      name: name.trim(),
+      email: email.trim(),
+      phone: phone.trim(),
+      destination: "Travel Vibe",
+      travel_date: travelDateValue,
+      travelers: String(totalTravellers),
+      message,
+      status: "new",
+    });
+
+    if (error) {
+      console.error("Unable to save travel vibe enquiry:", error);
+      setSubmitError(
+        "We could not save your enquiry yet. Please try again in a moment."
+      );
+      setIsSubmitting(false);
+      return;
+    }
+
+    setSubmitted(true);
+    setIsSubmitting(false);
+  };
+
+  const openWhatsApp = (skipPreferences = false) => {
     const message = createWhatsAppMessage(skipPreferences);
 
     const whatsappUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(
       message
     )}`;
 
-    setIsPreparing(true);
-
-    window.setTimeout(() => {
-      window.open(whatsappUrl, "_blank", "noopener,noreferrer");
-
-      setIsPreparing(false);
-      setOpen(false);
-      resetPlanner();
-    }, 1500);
+    window.open(whatsappUrl, "_blank", "noopener,noreferrer");
   };
 
   return (
@@ -470,11 +540,11 @@ Please suggest the most suitable destinations and packages for me.`;
                       </p>
 
                       <span className="rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-300">
-                        Step {step} of 3
+                        Step {step} of 4
                       </span>
                     </div>
 <div className="mt-5 flex max-w-sm items-center gap-2">
-  {[1, 2, 3].map((progressStep) => (
+  {[1, 2, 3, 4].map((progressStep) => (
     <div
       key={progressStep}
       className={`h-1.5 flex-1 rounded-full transition-all duration-500 ${
@@ -527,6 +597,22 @@ Please suggest the most suitable destinations and packages for me.`;
                         <p className="mt-4 max-w-xl text-sm leading-7 text-slate-300 sm:text-base">
                           Choose up to five preferences or skip this optional
                           step.
+                        </p>
+                      </>
+                    )}
+
+                    {step === 4 && (
+                      <>
+                        <h2 className="mt-4 text-4xl font-bold leading-tight sm:text-5xl md:text-6xl">
+                          Almost done.
+                          <span className="block text-amber-300">
+                            How can we reach you?
+                          </span>
+                        </h2>
+
+                        <p className="mt-4 max-w-xl text-sm leading-7 text-slate-300 sm:text-base">
+                          Share your contact details so our travel team can follow
+                          up with suggestions that match your vibe.
                         </p>
                       </>
                     )}
@@ -965,7 +1051,10 @@ Please suggest the most suitable destinations and packages for me.`;
                       <div className="flex flex-col gap-3 sm:flex-row">
                         <button
                           type="button"
-                          onClick={() => sendToWhatsApp(true)}
+                          onClick={() => {
+                            setSelectedPreferences([]);
+                            setStep(4);
+                          }}
                           className="rounded-full px-6 py-3 text-sm font-bold text-slate-500 hover:bg-slate-100 hover:text-[#071329]"
                         >
                           Skip Preferences
@@ -973,12 +1062,170 @@ Please suggest the most suitable destinations and packages for me.`;
 
                         <button
                           type="button"
-                          onClick={() => sendToWhatsApp(false)}
+                          onClick={() => setStep(4)}
                           className="rounded-full bg-[#071329] px-7 py-3.5 text-sm font-bold uppercase tracking-[0.08em] text-white hover:bg-amber-400 hover:text-[#071329]"
                         >
-                          Plan My Trip 🚀
+                          Continue →
                         </button>
                       </div>
+                    </div>
+                  </>
+                )}
+
+                {step === 4 && (
+                  <>
+                    {submitted ? (
+                      <div className="flex min-h-[440px] items-center justify-center px-5 py-10 sm:px-8">
+                        <div className="max-w-xl text-center">
+                          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100 text-3xl text-emerald-700">
+                            ✓
+                          </div>
+
+                          <p className="mt-5 text-xs font-bold uppercase tracking-[0.22em] text-emerald-700">
+                            Enquiry submitted
+                          </p>
+
+                          <h3 className="mt-3 text-4xl font-bold text-[#071329]">
+                            We&apos;ve got your travel vibe.
+                          </h3>
+
+                          <p className="mt-4 text-sm leading-7 text-slate-600 sm:text-base">
+                            Our team will review your preferences and contact you
+                            with personalised destination ideas. WhatsApp is
+                            optional if you want to chat right away.
+                          </p>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="max-h-[65vh] overflow-y-auto px-5 py-6 sm:px-8 sm:py-8">
+                        <div className="mx-auto max-w-2xl">
+                          <div className="grid gap-4">
+                            <div>
+                              <label
+                                htmlFor="travel-vibe-name"
+                                className="text-sm font-bold text-[#071329]"
+                              >
+                                Your name
+                              </label>
+
+                              <input
+                                id="travel-vibe-name"
+                                type="text"
+                                value={name}
+                                onChange={(event) => setName(event.target.value)}
+                                autoComplete="name"
+                                placeholder="Your full name"
+                                className="mt-3 w-full rounded-2xl border border-[#e5dac5] bg-white px-5 py-4 text-[#071329] outline-none focus:border-amber-400 focus:ring-4 focus:ring-amber-100"
+                              />
+                            </div>
+
+                            <div>
+                              <label
+                                htmlFor="travel-vibe-email"
+                                className="text-sm font-bold text-[#071329]"
+                              >
+                                Email
+                              </label>
+
+                              <input
+                                id="travel-vibe-email"
+                                type="email"
+                                value={email}
+                                onChange={(event) => setEmail(event.target.value)}
+                                autoComplete="email"
+                                placeholder="you@example.com"
+                                className="mt-3 w-full rounded-2xl border border-[#e5dac5] bg-white px-5 py-4 text-[#071329] outline-none focus:border-amber-400 focus:ring-4 focus:ring-amber-100"
+                              />
+                            </div>
+
+                            <div>
+                              <label
+                                htmlFor="travel-vibe-phone"
+                                className="text-sm font-bold text-[#071329]"
+                              >
+                                Phone
+                              </label>
+
+                              <input
+                                id="travel-vibe-phone"
+                                type="tel"
+                                value={phone}
+                                onChange={(event) => setPhone(event.target.value)}
+                                autoComplete="tel"
+                                placeholder="+91 98765 43210"
+                                className="mt-3 w-full rounded-2xl border border-[#e5dac5] bg-white px-5 py-4 text-[#071329] outline-none focus:border-amber-400 focus:ring-4 focus:ring-amber-100"
+                              />
+                            </div>
+                          </div>
+
+                          <div className="mt-6 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm leading-6 text-slate-600">
+                            Submit saves your enquiry to our travel team. WhatsApp
+                            is a separate option and only opens if you choose it.
+                          </div>
+
+                          {submitError && (
+                            <div className="mt-4 rounded-2xl border border-rose-200 bg-rose-50 px-5 py-4 text-sm font-semibold text-rose-700">
+                              {submitError}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="flex flex-col gap-4 border-t border-[#e3d8c2] bg-white px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-8">
+                      {submitted ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={closePlanner}
+                            className="rounded-full border border-slate-200 px-7 py-3.5 text-sm font-bold text-[#071329] hover:border-amber-400 hover:bg-amber-50"
+                          >
+                            Close
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => openWhatsApp(false)}
+                            className="rounded-full bg-[#176b4d] px-7 py-3.5 text-sm font-bold text-white hover:bg-[#20855f]"
+                          >
+                            Chat on WhatsApp
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => setStep(3)}
+                            className="rounded-full border border-slate-200 px-7 py-3.5 text-sm font-bold text-[#071329] hover:border-amber-400 hover:bg-amber-50"
+                          >
+                            ← Back
+                          </button>
+
+                          <div className="flex flex-col gap-3 sm:flex-row">
+                            <button
+                              type="button"
+                              onClick={() => openWhatsApp(false)}
+                              className="rounded-full border border-[#176b4d] bg-white px-6 py-3.5 text-sm font-bold text-[#176b4d] hover:bg-emerald-50"
+                            >
+                              WhatsApp Us
+                            </button>
+
+                            <button
+                              type="button"
+                              disabled={
+                                isSubmitting ||
+                                name.trim() === "" ||
+                                email.trim() === "" ||
+                                phone.trim() === ""
+                              }
+                              onClick={submitEnquiry}
+                              className="rounded-full bg-[#071329] px-7 py-3.5 text-sm font-bold uppercase tracking-[0.08em] text-white hover:bg-amber-400 hover:text-[#071329] disabled:cursor-not-allowed disabled:opacity-35"
+                            >
+                              {isSubmitting ? "Submitting..." : "Submit Enquiry"}
+                            </button>
+                          </div>
+                        </>
+                      )}
                     </div>
                   </>
                 )}
