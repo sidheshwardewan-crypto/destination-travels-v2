@@ -1,10 +1,76 @@
+"use client";
+
 import Link from "next/link";
+import { useEffect, useState } from "react";
+import { supabase } from "@/lib/supabase";
 
 export default function DomesticHero() {
+  const [content, setContent] = useState({
+    hero_eyebrow: "Explore India",
+    hero_title: "Discover India,",
+    hero_highlight: "one unforgettable journey at a time.",
+    hero_image:
+      "https://images.unsplash.com/photo-1506461883276-594a12b11cf3?auto=format&fit=crop&w=1800&q=85",
+    hero_description:
+      "From peaceful mountain escapes and royal heritage cities to beaches, wildlife and spiritual journeys, explore holidays designed around the way you love to travel.",
+  });
+
+  useEffect(() => {
+    const loadContent = async () => {
+      const { data, error } = await supabase
+        .from("page_content")
+        .select("content")
+        .eq("page_key", "domestic")
+        .single();
+
+      if (error) {
+        console.error("Domestic CMS load failed:", error);
+        return;
+      }
+
+      if (data?.content) {
+        setContent((current) => ({
+          ...current,
+          ...(data.content as Record<string, string>),
+        }));
+      }
+    };
+
+    loadContent();
+
+    const channel = supabase
+      .channel("domestic-page-cms")
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "page_content",
+          filter: "page_key=eq.domestic",
+        },
+        (payload) => {
+          const next = (payload.new as { content?: Record<string, string> })
+            ?.content;
+
+          if (next) {
+            setContent((current) => ({
+              ...current,
+              ...next,
+            }));
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, []);
+
   return (
     <section className="relative min-h-[78vh] overflow-hidden bg-slate-950 text-white">
       <img
-        src="https://images.unsplash.com/photo-1506461883276-594a12b11cf3?auto=format&fit=crop&w=1800&q=85"
+        src={content.hero_image}
         alt="Beautiful Indian landscape"
         className="absolute inset-0 h-full w-full object-cover"
       />
@@ -19,21 +85,19 @@ export default function DomesticHero() {
             <span className="h-px w-10 bg-amber-400" />
 
             <p className="text-sm font-semibold uppercase tracking-[0.35em] text-amber-300">
-              Explore India
+              {content.hero_eyebrow}
             </p>
           </div>
 
           <h1 className="mt-6 text-5xl font-bold leading-tight tracking-tight md:text-7xl">
-            Discover India,
+            {content.hero_title}
             <span className="block text-amber-300">
-              one unforgettable journey at a time.
+              {content.hero_highlight}
             </span>
           </h1>
 
           <p className="mt-6 max-w-2xl text-lg leading-8 text-white/80 md:text-xl">
-            From peaceful mountain escapes and royal heritage cities to beaches,
-            wildlife and spiritual journeys, explore holidays designed around
-            the way you love to travel.
+            {content.hero_description}
           </p>
 
           {/* Hero buttons */}

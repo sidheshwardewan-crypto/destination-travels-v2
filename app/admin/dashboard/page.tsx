@@ -1,4 +1,5 @@
-"use client"
+
+"use client";
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -10,7 +11,7 @@ type Tab =
   | "packages"
   | "homepage"
   | "pages"
-  | "global"
+  | "testimonials"
   | "settings";
 
 type Enquiry = {
@@ -99,6 +100,26 @@ type Testimonial = {
   sort_order: number;
 };
 
+
+type GalleryItem = {
+  id: number;
+  image: string;
+  destination: string;
+  caption: string;
+  size: string;
+  href: string;
+  published: boolean;
+  sort_order: number;
+};
+
+type PageContentRow = {
+  page_key: string;
+  route: string;
+  title: string;
+  content: Record<string, any>;
+  updated_at?: string | null;
+};
+
 type SiteSettings = {
   id: number;
   phone: string | null;
@@ -177,8 +198,8 @@ const navItems: { id: Tab; label: string; icon: string }[] = [
   { id: "packages", label: "Packages", icon: "✦" },
   { id: "homepage", label: "Homepage", icon: "◆" },
   { id: "pages", label: "Other Pages", icon: "▤" },
-  { id: "global", label: "Navbar & Footer", icon: "◎" },
-  { id: "settings", label: "Site Settings", icon: "⚙" },
+  { id: "testimonials", label: "Testimonials", icon: "★" },
+  { id: "settings", label: "Site settings", icon: "⚙" },
 ];
 
 export default function AdminDashboardPage() {
@@ -209,6 +230,10 @@ export default function AdminDashboardPage() {
   const [homepageSaving, setHomepageSaving] = useState(false);
   const [homepageMessage, setHomepageMessage] = useState("");
 
+  const [sections, setSections] = useState<Record<string, any>>({});
+  const [sectionsSaving, setSectionsSaving] = useState(false);
+  const [sectionsMessage, setSectionsMessage] = useState("");
+
   const [testimonials, setTestimonials] = useState<Testimonial[]>([]);
   const [testimonialOpen, setTestimonialOpen] = useState(false);
   const [editingTestimonialId, setEditingTestimonialId] = useState<number | null>(null);
@@ -224,6 +249,14 @@ export default function AdminDashboardPage() {
   const [settings, setSettings] = useState<SiteSettings>(emptySettings);
   const [settingsSaving, setSettingsSaving] = useState(false);
   const [settingsMessage, setSettingsMessage] = useState("");
+
+  const [galleryItems, setGalleryItems] = useState<GalleryItem[]>([]);
+  const [gallerySavingId, setGallerySavingId] = useState<number | null>(null);
+  const [galleryMessage, setGalleryMessage] = useState("");
+
+  const [pageContent, setPageContent] = useState<PageContentRow[]>([]);
+  const [pageSavingKey, setPageSavingKey] = useState<string | null>(null);
+  const [pageMessage, setPageMessage] = useState("");
 
   useEffect(() => {
     const initialiseDashboard = async () => {
@@ -244,12 +277,18 @@ export default function AdminDashboardPage() {
         homepageResult,
         testimonialsResult,
         settingsResult,
+        homepageSectionsResult,
+        galleryResult,
+        pageContentResult,
       ] = await Promise.all([
         supabase.from("enquiries").select("*").order("created_at", { ascending: false }),
         supabase.from("packages").select("*").order("created_at", { ascending: false }),
         supabase.from("homepage_content").select("*").eq("id", 1).maybeSingle(),
         supabase.from("testimonials").select("*").order("sort_order", { ascending: true }),
         supabase.from("site_settings").select("*").eq("id", 1).maybeSingle(),
+        supabase.from("homepage_sections").select("section_key, content"),
+        supabase.from("gallery_items").select("*").order("sort_order", { ascending: true }),
+        supabase.from("page_content").select("*").order("title", { ascending: true }),
       ]);
 
       if (enquiryResult.error) {
@@ -278,6 +317,19 @@ export default function AdminDashboardPage() {
 
       if (!settingsResult.error && settingsResult.data) {
         setSettings(settingsResult.data);
+      }
+      if (!homepageSectionsResult.error) {
+        const nextSections: Record<string, any> = {};
+        (homepageSectionsResult.data ?? []).forEach((row: any) => {
+          nextSections[row.section_key] = row.content ?? {};
+        });
+        setSections(nextSections);
+      }
+      if (!galleryResult.error) {
+        setGalleryItems(galleryResult.data ?? []);
+      }
+      if (!pageContentResult.error) {
+        setPageContent(pageContentResult.data ?? []);
       }
     };
 
@@ -626,6 +678,194 @@ export default function AdminDashboardPage() {
     setSettingsSaving(false);
   };
 
+  const updateSection = (
+    key: string,
+    updater: (current: any) => any
+  ) => {
+    setSections((current) => ({
+      ...current,
+      [key]: updater(current[key] ?? {}),
+    }));
+  };
+
+  const saveHomepageSections = async () => {
+    setSectionsSaving(true);
+    setSectionsMessage("");
+
+    const rows = Object.entries(sections).map(([section_key, content]) => ({
+      section_key,
+      content,
+      updated_at: new Date().toISOString(),
+    }));
+
+    const { error } = await supabase
+      .from("homepage_sections")
+      .upsert(rows, { onConflict: "section_key" });
+
+    if (error) {
+      console.error(error);
+      setSectionsMessage(`Could not save: ${error.message}`);
+    } else {
+      setSectionsMessage("Homepage sections saved.");
+    }
+
+    setSectionsSaving(false);
+  };
+
+  const addGalleryItem = () => {
+    const tempId = -Date.now();
+    setGalleryItems((current) => [
+      ...current,
+      {
+        id: tempId,
+        image: "",
+        destination: "",
+        caption: "",
+        size: "",
+        href: "/",
+        published: true,
+        sort_order: current.length + 1,
+      },
+    ]);
+  };
+
+  const updateGalleryItem = (
+    id: number,
+    field: keyof GalleryItem,
+    value: string | number | boolean
+  ) => {
+    setGalleryItems((current) =>
+      current.map((item) =>
+        item.id === id ? { ...item, [field]: value } : item
+      )
+    );
+  };
+
+  const saveGalleryItem = async (item: GalleryItem) => {
+    if (!item.image.trim() || !item.destination.trim() || !item.caption.trim()) {
+      setGalleryMessage("Image URL, destination and caption are required.");
+      return;
+    }
+
+    setGallerySavingId(item.id);
+    setGalleryMessage("");
+
+    const payload = {
+      image: item.image.trim(),
+      destination: item.destination.trim(),
+      caption: item.caption.trim(),
+      size: item.size ?? "",
+      href: item.href?.trim() || "/",
+      published: item.published,
+      sort_order: Number(item.sort_order) || 0,
+    };
+
+    if (item.id < 0) {
+      const { data, error } = await supabase
+        .from("gallery_items")
+        .insert(payload)
+        .select()
+        .single();
+
+      if (error) {
+        setGalleryMessage(`Could not add image: ${error.message}`);
+      } else {
+        setGalleryItems((current) =>
+          current.map((row) => (row.id === item.id ? data : row))
+        );
+        setGalleryMessage("Gallery image added.");
+      }
+    } else {
+      const { data, error } = await supabase
+        .from("gallery_items")
+        .update(payload)
+        .eq("id", item.id)
+        .select()
+        .single();
+
+      if (error) {
+        setGalleryMessage(`Could not save image: ${error.message}`);
+      } else {
+        setGalleryItems((current) =>
+          current.map((row) => (row.id === item.id ? data : row))
+        );
+        setGalleryMessage("Gallery image saved.");
+      }
+    }
+
+    setGallerySavingId(null);
+  };
+
+  const deleteGalleryItem = async (item: GalleryItem) => {
+    if (!window.confirm(`Remove ${item.destination || "this image"} from the gallery?`)) return;
+
+    if (item.id < 0) {
+      setGalleryItems((current) => current.filter((row) => row.id !== item.id));
+      return;
+    }
+
+    const { error } = await supabase
+      .from("gallery_items")
+      .delete()
+      .eq("id", item.id);
+
+    if (error) {
+      setGalleryMessage(`Could not delete image: ${error.message}`);
+      return;
+    }
+
+    setGalleryItems((current) => current.filter((row) => row.id !== item.id));
+    setGalleryMessage("Gallery image removed.");
+  };
+
+  const updatePageContent = (
+    pageKey: string,
+    field: string,
+    value: string
+  ) => {
+    setPageContent((current) =>
+      current.map((page) =>
+        page.page_key === pageKey
+          ? {
+              ...page,
+              content: {
+                ...page.content,
+                [field]: value,
+              },
+            }
+          : page
+      )
+    );
+  };
+
+  const savePageContent = async (page: PageContentRow) => {
+    setPageSavingKey(page.page_key);
+    setPageMessage("");
+
+    const { data, error } = await supabase
+      .from("page_content")
+      .update({
+        content: page.content,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("page_key", page.page_key)
+      .select()
+      .single();
+
+    if (error) {
+      setPageMessage(`Could not save ${page.title}: ${error.message}`);
+    } else if (data) {
+      setPageContent((current) =>
+        current.map((item) =>
+          item.page_key === page.page_key ? data : item
+        )
+      );
+      setPageMessage(`${page.title} saved.`);
+    }
+
+    setPageSavingKey(null);
+  };
+
   const handleLogout = async () => {
     await supabase.auth.signOut();
     router.replace("/admin");
@@ -772,13 +1012,7 @@ export default function AdminDashboardPage() {
                   <div className="grid gap-3">
                     <QuickAction label="Add package" onClick={() => { setActiveTab("packages"); openNewPackage(); }} />
                     <QuickAction label="Edit homepage" onClick={() => setActiveTab("homepage")} />
-                    <QuickAction
-  label="Add testimonial"
-  onClick={() => {
-    setActiveTab("homepage");
-    openNewTestimonial();
-  }}
-/>
+                    <QuickAction label="Add testimonial" onClick={() => { setActiveTab("testimonials"); openNewTestimonial(); }} />
                     <QuickAction label="Update contact info" onClick={() => setActiveTab("settings")} />
                   </div>
                 </Panel>
@@ -961,259 +1195,568 @@ export default function AdminDashboardPage() {
             <section className="py-8">
               <div>
                 <p className="text-xs font-bold uppercase tracking-[0.2em] text-amber-300">
-                  Mirrors your live homepage
+                  REAL HOMEPAGE EDITOR
                 </p>
-                <h2 className="mt-2 text-3xl font-bold">Homepage</h2>
+                <h2 className="mt-2 text-3xl font-bold">Edit what is actually on your homepage</h2>
                 <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-400">
-                  These sections follow the same order as app/page.tsx, so what you see here
-                  matches what exists on the actual homepage.
+                  Hero → What's My Travel Vibe? → Destination Cards → Why Choose Us → Featured Packages → Travel Styles → Testimonials → Gallery
                 </p>
               </div>
 
-              <div className="mt-8 grid gap-5 xl:grid-cols-2">
+              <div className="mt-8 space-y-6">
                 <Panel title="1. Hero" eyebrow="components/Hero.tsx">
                   <div className="grid gap-4 sm:grid-cols-2">
-                    <TextField label="Top line / eyebrow" value={homepage.hero_eyebrow ?? ""} onChange={(value) => setHomepage((current) => ({ ...current, hero_eyebrow: value }))} />
-                    <TextField label="Main title" value={homepage.hero_title ?? ""} onChange={(value) => setHomepage((current) => ({ ...current, hero_title: value }))} />
-                    <TextField label="Highlighted title" value={homepage.hero_highlight ?? ""} onChange={(value) => setHomepage((current) => ({ ...current, hero_highlight: value }))} />
-                    <TextField label="Explore packages button" value={homepage.hero_primary_cta ?? ""} onChange={(value) => setHomepage((current) => ({ ...current, hero_primary_cta: value }))} />
+                    <TextField label="Top line" value={homepage.hero_eyebrow ?? ""} onChange={(value) => setHomepage((c) => ({ ...c, hero_eyebrow: value }))} />
+                    <TextField label="Main title" value={homepage.hero_title ?? ""} onChange={(value) => setHomepage((c) => ({ ...c, hero_title: value }))} />
+                    <TextField label="Highlighted title" value={homepage.hero_highlight ?? ""} onChange={(value) => setHomepage((c) => ({ ...c, hero_highlight: value }))} />
+                    <TextField label="Explore packages button" value={homepage.hero_primary_cta ?? ""} onChange={(value) => setHomepage((c) => ({ ...c, hero_primary_cta: value }))} />
                   </div>
                   <div className="mt-4">
-                    <TextArea label="Hero description" value={homepage.hero_subtitle ?? ""} onChange={(value) => setHomepage((current) => ({ ...current, hero_subtitle: value }))} />
+                    <TextArea label="Hero description" value={homepage.hero_subtitle ?? ""} onChange={(value) => setHomepage((c) => ({ ...c, hero_subtitle: value }))} />
                   </div>
-                  <p className="mt-4 text-xs leading-5 text-slate-500">
-                    Main title supports a line break with | — example: Travel beyond|the expected.
-                  </p>
+                  <button type="button" disabled={homepageSaving} onClick={saveHomepage}
+                    className="mt-5 rounded-full bg-amber-300 px-6 py-3 text-sm font-bold text-slate-950 disabled:opacity-50">
+                    {homepageSaving ? "Saving..." : "Save Hero"}
+                  </button>
+                  {homepageMessage && <Notice tone="success">{homepageMessage}</Notice>}
                 </Panel>
 
                 <Panel title="2. What's My Travel Vibe?" eyebrow="components/HomeTripPlanner.tsx">
-                  <div className="rounded-2xl border border-amber-300/20 bg-amber-300/10 p-5">
-                    <p className="font-bold text-amber-200">✨ What&apos;s My Travel Vibe?</p>
-                    <p className="mt-2 text-sm leading-6 text-slate-300">
-                      This is the real homepage planner: vibe selection, budget, preferences,
-                      traveller details and Supabase enquiry submission.
-                    </p>
-                  </div>
-                  <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                    {["Escape Artist", "Main Character", "Explorer", "Luxe Seeker", "Food Hunter", "Wild Card"].map((vibe) => (
-                      <div key={vibe} className="rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-sm font-semibold text-slate-300">
-                        {vibe}
+                  <TextField
+                    label="Button text"
+                    value={sections.travel_vibe?.buttonText ?? ""}
+                    onChange={(value) => updateSection("travel_vibe", (c) => ({ ...c, buttonText: value }))}
+                  />
+
+                  <div className="mt-5 space-y-4">
+                    {(sections.travel_vibe?.vibes ?? []).map((vibe: any, index: number) => (
+                      <div key={index} className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
+                        <div className="grid gap-4 sm:grid-cols-2">
+                          <TextField
+                            label={`Vibe ${index + 1} name`}
+                            value={vibe.title ?? ""}
+                            onChange={(value) => updateSection("travel_vibe", (c) => ({
+                              ...c,
+                              vibes: c.vibes.map((x: any, i: number) => i === index ? { ...x, title: value } : x),
+                            }))}
+                          />
+                          <TextField
+                            label="Subtitle"
+                            value={vibe.subtitle ?? ""}
+                            onChange={(value) => updateSection("travel_vibe", (c) => ({
+                              ...c,
+                              vibes: c.vibes.map((x: any, i: number) => i === index ? { ...x, subtitle: value } : x),
+                            }))}
+                          />
+                        </div>
+                        <div className="mt-3">
+                          <TextArea
+                            label="Description"
+                            value={vibe.description ?? ""}
+                            onChange={(value) => updateSection("travel_vibe", (c) => ({
+                              ...c,
+                              vibes: c.vibes.map((x: any, i: number) => i === index ? { ...x, description: value } : x),
+                            }))}
+                          />
+                        </div>
                       </div>
                     ))}
                   </div>
-                  <p className="mt-4 text-xs text-slate-500">
-                    Planner wording/options are shown here because this section exists on your homepage.
-                  </p>
+
+                  <div className="mt-5">
+                    <TextField
+                      label="Budgets — separate with |"
+                      value={(sections.travel_vibe?.budgets ?? []).join(" | ")}
+                      onChange={(value) => updateSection("travel_vibe", (c) => ({
+                        ...c,
+                        budgets: value.split("|").map((x) => x.trim()).filter(Boolean),
+                      }))}
+                    />
+                  </div>
+
+                  <div className="mt-4">
+                    <TextArea
+                      label="Preferences — separate with |"
+                      value={(sections.travel_vibe?.preferences ?? []).join(" | ")}
+                      onChange={(value) => updateSection("travel_vibe", (c) => ({
+                        ...c,
+                        preferences: value.split("|").map((x) => x.trim()).filter(Boolean),
+                      }))}
+                    />
+                  </div>
                 </Panel>
 
-                <HomepageMirrorCard
-                  number="3"
-                  title="Destination Cards"
-                  file="components/DestinationCards.tsx"
-                  description="The destination cards shown immediately after the hero."
-                  action="Packages & destination data are managed from Packages."
-                  onClick={() => setActiveTab("packages")}
-                />
-
-                <HomepageMirrorCard
-                  number="4"
-                  title="Why Choose Us"
-                  file="components/WhyChooseUs.tsx"
-                  description="The trust/reasons section on the cream background."
-                />
-
-                <HomepageMirrorCard
-                  number="5"
-                  title="Featured Packages"
-                  file="components/FeaturedPackages.tsx"
-                  description="Featured holiday cards shown on the homepage."
-                  action="Edit package content"
-                  onClick={() => setActiveTab("packages")}
-                />
-
-                <HomepageMirrorCard
-                  number="6"
-                  title="Travel Styles"
-                  file="components/TravelStyles.tsx"
-                  description="Honeymoon, family, adventure, group and other travel-style links."
-                  action="Open Other Pages"
-                  onClick={() => setActiveTab("pages")}
-                />
-
-                <div className="rounded-[2rem] border border-white/10 bg-white/[0.04] p-6">
-                  <p className="text-xs font-bold uppercase tracking-[0.18em] text-amber-300">
-                    components/Testimonials.tsx
+                <Panel title="3. Destination Cards" eyebrow="components/DestinationCards.tsx">
+                  <p className="text-sm leading-6 text-slate-400">
+                    Destination/package content is managed from the Packages tab so the same data stays consistent everywhere.
                   </p>
-                  <div className="mt-2 flex items-center justify-between gap-4">
-                    <h3 className="text-2xl font-bold">7. Testimonials</h3>
-                    <button type="button" onClick={openNewTestimonial} className="rounded-full bg-amber-300 px-4 py-2 text-xs font-bold text-slate-950">
-                      + Add
+                  <button type="button" onClick={() => setActiveTab("packages")}
+                    className="mt-4 rounded-full border border-white/10 bg-white/[0.05] px-5 py-3 text-sm font-bold">
+                    Open Packages →
+                  </button>
+                </Panel>
+
+                <Panel title="4. Why Choose Us" eyebrow="components/WhyChooseUs.tsx">
+                  <TextField
+                    label="Section label"
+                    value={sections.why_choose_us?.eyebrow ?? ""}
+                    onChange={(value) => updateSection("why_choose_us", (c) => ({ ...c, eyebrow: value }))}
+                  />
+
+                  <div className="mt-5 space-y-4">
+                    {(sections.why_choose_us?.features ?? []).map((feature: any, index: number) => (
+                      <div key={index} className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
+                        <TextField
+                          label={`Reason ${index + 1}`}
+                          value={feature.title ?? ""}
+                          onChange={(value) => updateSection("why_choose_us", (c) => ({
+                            ...c,
+                            features: c.features.map((x: any, i: number) => i === index ? { ...x, title: value } : x),
+                          }))}
+                        />
+                        <div className="mt-3">
+                          <TextArea
+                            label="Description"
+                            value={feature.description ?? ""}
+                            onChange={(value) => updateSection("why_choose_us", (c) => ({
+                              ...c,
+                              features: c.features.map((x: any, i: number) => i === index ? { ...x, description: value } : x),
+                            }))}
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <p className="mt-6 text-xs font-bold uppercase tracking-[0.16em] text-amber-300">Statistics</p>
+                  <div className="mt-3 grid gap-3 sm:grid-cols-3">
+                    {(sections.why_choose_us?.statistics ?? []).map((stat: any, index: number) => (
+                      <div key={index} className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
+                        <TextField
+                          label="Value"
+                          value={stat.value ?? ""}
+                          onChange={(value) => updateSection("why_choose_us", (c) => ({
+                            ...c,
+                            statistics: c.statistics.map((x: any, i: number) => i === index ? { ...x, value } : x),
+                          }))}
+                        />
+                        <div className="mt-3">
+                          <TextField
+                            label="Label"
+                            value={stat.label ?? ""}
+                            onChange={(value) => updateSection("why_choose_us", (c) => ({
+                              ...c,
+                              statistics: c.statistics.map((x: any, i: number) => i === index ? { ...x, label: value } : x),
+                            }))}
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </Panel>
+
+                <Panel title="5. Featured Packages" eyebrow="components/FeaturedPackages.tsx">
+                  <p className="text-sm leading-6 text-slate-400">
+                    Edit package name, price, image and duration from Packages. Those records already power your package cards.
+                  </p>
+                  <button type="button" onClick={() => setActiveTab("packages")}
+                    className="mt-4 rounded-full border border-white/10 bg-white/[0.05] px-5 py-3 text-sm font-bold">
+                    Open Packages →
+                  </button>
+                </Panel>
+
+                <Panel title="6. Travel Styles" eyebrow="components/TravelStyles.tsx">
+                  <div className="space-y-3">
+                    {(sections.travel_styles?.items ?? []).map((style: any, index: number) => (
+                      <div key={index} className="grid gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-4 sm:grid-cols-2">
+                        <TextField
+                          label="Title"
+                          value={style.title ?? ""}
+                          onChange={(value) => updateSection("travel_styles", (c) => ({
+                            ...c,
+                            items: c.items.map((x: any, i: number) => i === index ? { ...x, title: value } : x),
+                          }))}
+                        />
+                        <TextField
+                          label="Page link"
+                          value={style.href ?? ""}
+                          onChange={(value) => updateSection("travel_styles", (c) => ({
+                            ...c,
+                            items: c.items.map((x: any, i: number) => i === index ? { ...x, href: value } : x),
+                          }))}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </Panel>
+
+                <Panel title="7. Testimonials" eyebrow="components/Testimonials.tsx">
+                  <div className="flex justify-end">
+                    <button type="button" onClick={openNewTestimonial}
+                      className="rounded-full bg-amber-300 px-5 py-2.5 text-xs font-bold text-slate-950">
+                      + Add testimonial
                     </button>
                   </div>
-                  <div className="mt-5 space-y-3">
-                    {testimonials.length === 0 ? (
-                      <p className="text-sm text-slate-500">No database testimonials yet.</p>
-                    ) : testimonials.slice(0, 4).map((item) => (
-                      <button key={item.id} type="button" onClick={() => openEditTestimonial(item)} className="block w-full rounded-2xl border border-white/10 bg-white/[0.04] p-4 text-left">
+                  <div className="mt-5 grid gap-4 md:grid-cols-2">
+                    {testimonials.map((item) => (
+                      <button key={item.id} type="button" onClick={() => openEditTestimonial(item)}
+                        className="rounded-2xl border border-white/10 bg-white/[0.04] p-5 text-left">
                         <p className="font-bold">{item.name}</p>
-                        <p className="mt-1 line-clamp-2 text-xs leading-5 text-slate-400">{item.quote}</p>
+                        <p className="mt-2 line-clamp-2 text-sm text-slate-400">{item.quote}</p>
                       </button>
                     ))}
                   </div>
+                </Panel>
+
+                <Panel title="8. Gallery" eyebrow="components/Gallery.tsx">
+                  <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+                    <div className="flex-1">
+                      <TextField
+                        label="Gallery heading"
+                        value={sections.gallery?.heading ?? ""}
+                        onChange={(value) =>
+                          updateSection("gallery", (c) => ({ ...c, heading: value }))
+                        }
+                      />
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={addGalleryItem}
+                      className="rounded-full bg-amber-300 px-5 py-3 text-sm font-bold text-slate-950"
+                    >
+                      + Add Image
+                    </button>
+                  </div>
+
+                  <div className="mt-6 grid gap-5 xl:grid-cols-2">
+                    {galleryItems.map((item) => (
+                      <div
+                        key={item.id}
+                        className="overflow-hidden rounded-[1.5rem] border border-white/10 bg-white/[0.04]"
+                      >
+                        <div className="relative h-48 bg-slate-950">
+                          {item.image ? (
+                            <img
+                              src={item.image}
+                              alt={item.destination || "Gallery preview"}
+                              className="h-full w-full object-cover"
+                            />
+                          ) : (
+                            <div className="flex h-full items-center justify-center text-sm text-slate-500">
+                              Add an image URL to preview
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="space-y-4 p-5">
+                          <TextField
+                            label="Image URL"
+                            value={item.image}
+                            onChange={(value) =>
+                              updateGalleryItem(item.id, "image", value)
+                            }
+                          />
+
+                          <div className="grid gap-4 sm:grid-cols-2">
+                            <TextField
+                              label="Destination"
+                              value={item.destination}
+                              onChange={(value) =>
+                                updateGalleryItem(item.id, "destination", value)
+                              }
+                            />
+                            <TextField
+                              label="Page link"
+                              value={item.href}
+                              onChange={(value) =>
+                                updateGalleryItem(item.id, "href", value)
+                              }
+                            />
+                          </div>
+
+                          <TextField
+                            label="Caption"
+                            value={item.caption}
+                            onChange={(value) =>
+                              updateGalleryItem(item.id, "caption", value)
+                            }
+                          />
+
+                          <div className="grid gap-4 sm:grid-cols-2">
+                            <label className="block">
+                              <span className="mb-2 block text-xs font-bold uppercase tracking-[0.12em] text-slate-500">
+                                Card size
+                              </span>
+                              <select
+                                value={item.size}
+                                onChange={(event) =>
+                                  updateGalleryItem(item.id, "size", event.target.value)
+                                }
+                                className="w-full rounded-2xl border border-white/10 bg-[#0b1730] px-4 py-3 text-sm text-white outline-none"
+                              >
+                                <option value="">Normal</option>
+                                <option value="md:col-span-2">Wide</option>
+                                <option value="md:col-span-2 md:row-span-2">Large</option>
+                              </select>
+                            </label>
+
+                            <TextField
+                              label="Order"
+                              value={String(item.sort_order)}
+                              onChange={(value) =>
+                                updateGalleryItem(
+                                  item.id,
+                                  "sort_order",
+                                  Number(value) || 0
+                                )
+                              }
+                            />
+                          </div>
+
+                          <label className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-4">
+                            <input
+                              type="checkbox"
+                              checked={item.published}
+                              onChange={(event) =>
+                                updateGalleryItem(
+                                  item.id,
+                                  "published",
+                                  event.target.checked
+                                )
+                              }
+                            />
+                            <span className="font-semibold">Show on website</span>
+                          </label>
+
+                          <div className="flex gap-3">
+                            <button
+                              type="button"
+                              disabled={gallerySavingId === item.id}
+                              onClick={() => saveGalleryItem(item)}
+                              className="flex-1 rounded-full bg-amber-300 px-5 py-3 text-sm font-bold text-slate-950 disabled:opacity-50"
+                            >
+                              {gallerySavingId === item.id ? "Saving..." : "Save Image"}
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => deleteGalleryItem(item)}
+                              className="rounded-full border border-rose-400/20 bg-rose-500/10 px-5 py-3 text-sm font-bold text-rose-300"
+                            >
+                              Delete
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {galleryMessage && (
+                    <p className="mt-4 text-sm text-amber-200">{galleryMessage}</p>
+                  )}
+                </Panel>
+
+                <div className="flex flex-wrap items-center gap-3">
+                  <button type="button" disabled={sectionsSaving} onClick={saveHomepageSections}
+                    className="rounded-full bg-amber-300 px-7 py-3.5 text-sm font-bold text-slate-950 disabled:opacity-50">
+                    {sectionsSaving ? "Saving..." : "Save Homepage Sections"}
+                  </button>
+                  {sectionsMessage && <span className="text-sm text-emerald-300">{sectionsMessage}</span>}
                 </div>
-
-                <HomepageMirrorCard
-                  number="8"
-                  title="Gallery"
-                  file="components/Gallery.tsx"
-                  description="The homepage travel-photo gallery."
-                />
-
-                <HomepageMirrorCard
-                  number="9"
-                  title="Footer"
-                  file="components/Footer.tsx"
-                  description="Footer links, business information and social links."
-                  action="Open Navbar & Footer"
-                  onClick={() => setActiveTab("global")}
-                />
-
-                <HomepageMirrorCard
-                  number="10"
-                  title="Floating WhatsApp"
-                  file="components/FloatingWhatsApp.tsx"
-                  description="The floating WhatsApp contact button visible across the website."
-                  action="Open global settings"
-                  onClick={() => setActiveTab("global")}
-                />
               </div>
-
-              {homepageMessage && <Notice tone="success">{homepageMessage}</Notice>}
-
-              <button
-                type="button"
-                disabled={homepageSaving}
-                onClick={saveHomepage}
-                className="mt-7 rounded-full bg-amber-300 px-7 py-3.5 text-sm font-bold text-slate-950 disabled:opacity-50"
-              >
-                {homepageSaving ? "Saving..." : "Save Hero Changes"}
-              </button>
             </section>
           )}
 
           {activeTab === "pages" && (
             <section className="py-8">
-              <p className="text-xs font-bold uppercase tracking-[0.2em] text-amber-300">
-                Actual routes in your project
-              </p>
-              <h2 className="mt-2 text-3xl font-bold">Other Pages</h2>
-              <p className="mt-2 text-sm text-slate-400">
-                No invented pages — this list comes from the routes that exist in your project.
-              </p>
+              <div>
+                <p className="text-xs font-bold uppercase tracking-[0.2em] text-amber-300">
+                  PAGE EDITORS
+                </p>
+                <h2 className="mt-2 text-3xl font-bold">
+                  Domestic, International & Other Pages
+                </h2>
+                <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-400">
+                  Edit the core visible content for each registered page.
+                </p>
+              </div>
 
-              <div className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                {[
-                  ["Domestic", "/domestic", "Domestic landing page + destination pages"],
-                  ["International", "/international", "International landing page + destination pages"],
-                  ["Europe", "/europe", "Europe page"],
-                  ["About", "/about", "About Destination Travels"],
-                  ["Contact", "/contact", "Contact page and enquiry form"],
-                  ["Educational Tours", "/educational-tours", "Educational travel page"],
-                  ["Honeymoon", "/travel-styles/honeymoon", "Honeymoon travel-style page"],
-                  ["Family Holidays", "/travel-styles/family-holidays", "Family holiday page"],
-                  ["Group Tours", "/travel-styles/group-tours", "Group tours page"],
-                  ["Corporate Travel", "/travel-styles/corporate-travel", "Corporate travel page"],
-                  ["Adventure Tours", "/travel-styles/adventure-tours", "Adventure tours page"],
-                  ["Wishlist", "/wishlist", "Customer wishlist page"],
-                ].map(([name, href, description]) => (
-                  <div key={href} className="rounded-[1.7rem] border border-white/10 bg-white/[0.04] p-6">
-                    <p className="text-xs font-bold uppercase tracking-[0.15em] text-amber-300">{href}</p>
-                    <h3 className="mt-2 text-xl font-bold">{name}</h3>
-                    <p className="mt-3 min-h-[40px] text-sm leading-6 text-slate-400">{description}</p>
-                    <a href={href} target="_blank" rel="noreferrer" className="mt-5 inline-flex rounded-full border border-white/10 px-4 py-2 text-xs font-bold text-slate-300 hover:bg-white/10">
-                      View page ↗
-                    </a>
+              <div className="mt-8 space-y-6">
+                {pageContent.map((page) => (
+                  <Panel key={page.page_key} title={page.title} eyebrow={page.route}>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <TextField
+                        label="Hero eyebrow"
+                        value={page.content?.hero_eyebrow ?? ""}
+                        onChange={(value) => updatePageContent(page.page_key, "hero_eyebrow", value)}
+                      />
+                      <TextField
+                        label="Hero title"
+                        value={page.content?.hero_title ?? ""}
+                        onChange={(value) => updatePageContent(page.page_key, "hero_title", value)}
+                      />
+                      <TextField
+                        label="Hero highlight"
+                        value={page.content?.hero_highlight ?? ""}
+                        onChange={(value) => updatePageContent(page.page_key, "hero_highlight", value)}
+                      />
+                      <TextField
+                        label="Hero image URL"
+                        value={page.content?.hero_image ?? ""}
+                        onChange={(value) => updatePageContent(page.page_key, "hero_image", value)}
+                      />
+                    </div>
+
+                    <div className="mt-4">
+                      <TextArea
+                        label="Hero description"
+                        value={page.content?.hero_description ?? ""}
+                        onChange={(value) => updatePageContent(page.page_key, "hero_description", value)}
+                      />
+                    </div>
+
+                    <div className="mt-6 grid gap-4 sm:grid-cols-2">
+                      <TextField
+                        label="Main section heading"
+                        value={page.content?.section_heading ?? ""}
+                        onChange={(value) => updatePageContent(page.page_key, "section_heading", value)}
+                      />
+                      <TextField
+                        label="Secondary heading"
+                        value={page.content?.secondary_heading ?? ""}
+                        onChange={(value) => updatePageContent(page.page_key, "secondary_heading", value)}
+                      />
+                    </div>
+
+                    <div className="mt-4">
+                      <TextArea
+                        label="Main section text"
+                        value={page.content?.section_text ?? ""}
+                        onChange={(value) => updatePageContent(page.page_key, "section_text", value)}
+                        rows={5}
+                      />
+                    </div>
+
+                    <div className="mt-6 grid gap-4 sm:grid-cols-2">
+                      <TextField
+                        label="CTA heading"
+                        value={page.content?.cta_heading ?? ""}
+                        onChange={(value) => updatePageContent(page.page_key, "cta_heading", value)}
+                      />
+                      <TextField
+                        label="CTA button text"
+                        value={page.content?.cta_label ?? ""}
+                        onChange={(value) => updatePageContent(page.page_key, "cta_label", value)}
+                      />
+                    </div>
+
+                    <div className="mt-4">
+                      <TextArea
+                        label="CTA description"
+                        value={page.content?.cta_text ?? ""}
+                        onChange={(value) => updatePageContent(page.page_key, "cta_text", value)}
+                      />
+                    </div>
+
+                    <div className="mt-5 flex flex-wrap items-center gap-3">
+                      <button
+                        type="button"
+                        disabled={pageSavingKey === page.page_key}
+                        onClick={() => savePageContent(page)}
+                        className="rounded-full bg-amber-300 px-6 py-3 text-sm font-bold text-slate-950 disabled:opacity-50"
+                      >
+                        {pageSavingKey === page.page_key ? "Saving..." : `Save ${page.title}`}
+                      </button>
+
+                      <a
+                        href={page.route}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="rounded-full border border-white/10 bg-white/[0.04] px-5 py-3 text-sm font-bold text-slate-300"
+                      >
+                        View page ↗
+                      </a>
+                    </div>
+                  </Panel>
+                ))}
+
+                {pageMessage && (
+                  <Notice tone="success">{pageMessage}</Notice>
+                )}
+              </div>
+            </section>
+          )}
+
+          {activeTab === "testimonials" && (
+            <section className="py-8">
+              <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-[0.2em] text-amber-300">Social proof</p>
+                  <h2 className="mt-2 text-3xl font-bold">Testimonials</h2>
+                  <p className="mt-2 text-sm text-slate-400">Add, edit, reorder and publish customer testimonials.</p>
+                </div>
+                <button type="button" onClick={openNewTestimonial} className="rounded-full bg-amber-300 px-6 py-3 text-sm font-bold text-slate-950">
+                  + Add testimonial
+                </button>
+              </div>
+
+              <div className="mt-7 grid gap-4 lg:grid-cols-2">
+                {testimonials.map((item) => (
+                  <div key={item.id} className="rounded-[1.7rem] border border-white/10 bg-white/[0.04] p-6">
+                    <div className="flex items-start justify-between gap-4">
+                      <div>
+                        <p className="text-lg font-bold">{item.name}</p>
+                        <p className="mt-1 text-xs text-slate-500">{item.location || "No location"}</p>
+                      </div>
+                      <span className={`rounded-full border px-3 py-1 text-[10px] font-bold ${item.published ? "border-emerald-400/20 bg-emerald-500/10 text-emerald-300" : "border-slate-400/20 bg-slate-500/10 text-slate-300"}`}>
+                        {item.published ? "Published" : "Hidden"}
+                      </span>
+                    </div>
+                    <p className="mt-5 leading-7 text-slate-300">“{item.quote}”</p>
+                    <p className="mt-4 text-amber-300">{"★".repeat(Math.max(1, Math.min(5, item.rating)))}</p>
+                    <div className="mt-5 flex gap-2">
+                      <button type="button" onClick={() => openEditTestimonial(item)} className="rounded-full border border-white/10 px-4 py-2 text-xs font-bold">Edit</button>
+                      <button type="button" onClick={() => deleteTestimonial(item.id)} className="rounded-full border border-rose-400/20 bg-rose-500/10 px-4 py-2 text-xs font-bold text-rose-300">Delete</button>
+                    </div>
                   </div>
                 ))}
               </div>
             </section>
           )}
 
-          {activeTab === "global" && (
+          {activeTab === "settings" && (
             <section className="py-8">
-              <p className="text-xs font-bold uppercase tracking-[0.2em] text-amber-300">
-                Used across the website
-              </p>
-              <h2 className="mt-2 text-3xl font-bold">Navbar, Footer & Contact</h2>
-              <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-400">
-                Global information belongs here once — phone, WhatsApp, email, address and social links.
-              </p>
+              <div className="max-w-5xl">
+                <p className="text-xs font-bold uppercase tracking-[0.2em] text-amber-300">Global information</p>
+                <h2 className="mt-2 text-3xl font-bold">Site settings</h2>
+                <p className="mt-2 text-sm text-slate-400">Keep your contact details and footer information in one place.</p>
 
-              <div className="mt-8 grid gap-6 xl:grid-cols-2">
-                <Panel title="Contact information" eyebrow="Global">
+                <div className="mt-8 rounded-[2rem] border border-white/10 bg-white/[0.04] p-6 sm:p-8">
                   <div className="grid gap-4 sm:grid-cols-2">
                     <TextField label="Phone" value={settings.phone ?? ""} onChange={(value) => setSettings((current) => ({ ...current, phone: value }))} />
                     <TextField label="WhatsApp" value={settings.whatsapp ?? ""} onChange={(value) => setSettings((current) => ({ ...current, whatsapp: value }))} />
                     <TextField label="Email" value={settings.email ?? ""} onChange={(value) => setSettings((current) => ({ ...current, email: value }))} />
                     <TextField label="Office address" value={settings.office_address ?? ""} onChange={(value) => setSettings((current) => ({ ...current, office_address: value }))} />
-                  </div>
-                </Panel>
-
-                <Panel title="Social links" eyebrow="Footer">
-                  <div className="grid gap-4">
                     <TextField label="Instagram" value={settings.instagram ?? ""} onChange={(value) => setSettings((current) => ({ ...current, instagram: value }))} />
                     <TextField label="Facebook" value={settings.facebook ?? ""} onChange={(value) => setSettings((current) => ({ ...current, facebook: value }))} />
                     <TextField label="YouTube" value={settings.youtube ?? ""} onChange={(value) => setSettings((current) => ({ ...current, youtube: value }))} />
                   </div>
-                </Panel>
+                  <div className="mt-4">
+                    <TextArea label="Footer text" value={settings.footer_text ?? ""} onChange={(value) => setSettings((current) => ({ ...current, footer_text: value }))} />
+                  </div>
+                </div>
 
-                <Panel title="Navbar" eyebrow="components/Navbar.tsx">
-                  <p className="text-sm leading-6 text-slate-400">
-                    Your actual Navbar component is represented here as a global website element.
-                  </p>
-                </Panel>
+                {settingsMessage && <Notice tone="success">{settingsMessage}</Notice>}
 
-                <Panel title="Footer & Floating WhatsApp" eyebrow="components/Footer.tsx + FloatingWhatsApp.tsx">
-                  <TextArea label="Footer text" value={settings.footer_text ?? ""} onChange={(value) => setSettings((current) => ({ ...current, footer_text: value }))} />
-                  <p className="mt-4 text-xs leading-5 text-slate-500">
-                    WhatsApp belongs here globally so the same number can be used by the footer, floating button and planners.
-                  </p>
-                </Panel>
-              </div>
-
-              {settingsMessage && <Notice tone="success">{settingsMessage}</Notice>}
-
-              <button
-                type="button"
-                disabled={settingsSaving}
-                onClick={saveSettings}
-                className="mt-7 rounded-full bg-amber-300 px-7 py-3.5 text-sm font-bold text-slate-950 disabled:opacity-50"
-              >
-                {settingsSaving ? "Saving..." : "Save Global Settings"}
-              </button>
-            </section>
-          )}
-
-          {activeTab === "settings" && (
-            <section className="py-8">
-              <p className="text-xs font-bold uppercase tracking-[0.2em] text-amber-300">Admin system</p>
-              <h2 className="mt-2 text-3xl font-bold">Site Settings</h2>
-
-              <div className="mt-8 grid gap-5 md:grid-cols-2">
-                <Panel title="Website content" eyebrow="Structure">
-                  <p className="text-sm leading-7 text-slate-400">
-                    Homepage follows the exact component order from app/page.tsx. Destination/package
-                    data stays under Packages. Other routes stay under Other Pages. Reusable contact
-                    information stays under Navbar & Footer.
-                  </p>
-                </Panel>
-
-                <Panel title="Database" eyebrow="Supabase">
-                  <p className="text-sm leading-7 text-slate-400">
-                    Enquiries, packages, homepage content, testimonials and global settings use your
-                    existing Supabase project. This dashboard does not create a second website.
-                  </p>
-                </Panel>
+                <button
+                  type="button"
+                  disabled={settingsSaving}
+                  onClick={saveSettings}
+                  className="mt-6 rounded-full bg-amber-300 px-7 py-3.5 text-sm font-bold text-slate-950 disabled:opacity-50"
+                >
+                  {settingsSaving ? "Saving..." : "Save site settings"}
+                </button>
               </div>
             </section>
           )}
@@ -1391,39 +1934,6 @@ export default function AdminDashboardPage() {
         </div>
       )}
     </main>
-  );
-}
-
-function HomepageMirrorCard({
-  number,
-  title,
-  file,
-  description,
-  action,
-  onClick,
-}: {
-  number: string;
-  title: string;
-  file: string;
-  description: string;
-  action?: string;
-  onClick?: () => void;
-}) {
-  return (
-    <div className="rounded-[2rem] border border-white/10 bg-white/[0.04] p-6">
-      <p className="text-xs font-bold uppercase tracking-[0.18em] text-amber-300">{file}</p>
-      <h3 className="mt-2 text-2xl font-bold">{number}. {title}</h3>
-      <p className="mt-3 text-sm leading-6 text-slate-400">{description}</p>
-      {action && onClick && (
-        <button
-          type="button"
-          onClick={onClick}
-          className="mt-5 rounded-full border border-white/10 bg-white/[0.05] px-4 py-2 text-xs font-bold text-slate-300 hover:bg-white/10"
-        >
-          {action} →
-        </button>
-      )}
-    </div>
   );
 }
 

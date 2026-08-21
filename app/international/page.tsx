@@ -138,6 +138,65 @@ export default function InternationalToursPage() {
   const [wishlist, setWishlist] = useState<WishlistItem[]>([]);
   const [wishlistReady, setWishlistReady] = useState(false);
 
+  const [pageContent, setPageContent] = useState({
+    hero_eyebrow: "International Holidays",
+    hero_title: "Explore the world,",
+    hero_highlight: "your way.",
+    hero_description:
+      "Handpicked international holidays built around your travel style, budget and dream destination.",
+    hero_image:
+      "https://images.unsplash.com/photo-1436491865332-7a61a109cc05?auto=format&fit=crop&w=2000&q=90",
+    secondary_heading: "Popular International Destinations",
+    section_heading: "Where will you go next?",
+    section_text:
+      "Explore our most-loved destinations and choose the experience that matches your mood, budget and travel style.",
+    cta_eyebrow: "Not Sure Where To Go?",
+    cta_heading: "Let us design your perfect international holiday.",
+    cta_text:
+      "Share your dates, budget and travel style. We’ll suggest the right destination and create a personalised holiday plan for you.",
+    cta_label: "Plan My International Trip",
+    hero_primary_cta: "Explore Destinations",
+    hero_secondary_cta: "Talk to a Travel Expert",
+    hero_domestic_cta: "Explore Domestic",
+  });
+
+  const [whatsapp, setWhatsapp] = useState("919418041414");
+
+  useEffect(() => {
+    const loadPageContent = async () => {
+      const [{ data: pageData, error: pageError }, { data: settingsData }] =
+        await Promise.all([
+          supabase
+            .from("page_content")
+            .select("content")
+            .eq("page_key", "international")
+            .single(),
+          supabase
+            .from("site_settings")
+            .select("whatsapp")
+            .eq("id", 1)
+            .maybeSingle(),
+        ]);
+
+      if (pageError) {
+        console.error("International CMS load failed:", pageError);
+      }
+
+      if (pageData?.content) {
+        setPageContent((current) => ({
+          ...current,
+          ...(pageData.content as Record<string, string>),
+        }));
+      }
+
+      if (settingsData?.whatsapp) {
+        setWhatsapp(settingsData.whatsapp);
+      }
+    };
+
+    loadPageContent();
+  }, []);
+
   useEffect(() => {
     const loadPackages = async () => {
       const { data, error } = await supabase
@@ -230,8 +289,7 @@ export default function InternationalToursPage() {
         <div
           className="absolute inset-0 bg-cover bg-center"
           style={{
-            backgroundImage:
-              "url('https://images.unsplash.com/photo-1436491865332-7a61a109cc05?auto=format&fit=crop&w=2000&q=90')",
+            backgroundImage: `url('${pageContent.hero_image}')`,
           }}
         />
 
@@ -241,17 +299,16 @@ export default function InternationalToursPage() {
         <div className="relative z-10 mx-auto w-full max-w-7xl px-6 pb-20 pt-32 lg:px-10">
           <div className="max-w-4xl">
             <p className="text-sm font-semibold uppercase tracking-[0.35em] text-amber-400">
-              International Holidays
+              {pageContent.hero_eyebrow}
             </p>
 
             <h1 className="mt-5 text-5xl font-bold leading-tight md:text-7xl">
-              Explore the world,
-              <span className="block text-amber-400">your way.</span>
+              {pageContent.hero_title}
+              <span className="block text-amber-400">{pageContent.hero_highlight}</span>
             </h1>
 
             <p className="mt-6 max-w-2xl text-lg leading-8 text-slate-200 md:text-xl">
-              Handpicked international holidays built around your travel style,
-              budget and dream destination.
+              {pageContent.hero_description}
             </p>
 
             {/* HERO BUTTONS */}
@@ -260,23 +317,23 @@ export default function InternationalToursPage() {
                 href="#destinations"
                 className="rounded-full bg-amber-400 px-8 py-4 font-semibold text-slate-950 transition hover:-translate-y-1 hover:bg-amber-300"
               >
-                Explore Destinations
+                {pageContent.hero_primary_cta}
               </a>
 
               <a
-                href="https://wa.me/919418041414"
+                href={`https://wa.me/${whatsapp}`}
                 target="_blank"
                 rel="noreferrer"
                 className="rounded-full border border-white/20 bg-white/10 px-8 py-4 font-semibold text-white backdrop-blur-md transition hover:-translate-y-1 hover:bg-white/20"
               >
-                Talk to a Travel Expert
+                {pageContent.hero_secondary_cta}
               </a>
 
               <Link
                 href="/domestic"
                 className="group inline-flex items-center justify-center gap-3 rounded-full border border-amber-300/60 bg-amber-300/10 px-8 py-4 font-semibold text-amber-200 backdrop-blur-md transition-all duration-300 hover:-translate-y-1 hover:border-amber-300 hover:bg-amber-300 hover:text-slate-950"
               >
-                Explore Domestic
+                {pageContent.hero_domestic_cta}
 
                 <span className="transition-transform duration-300 group-hover:translate-x-1">
                   →
@@ -292,16 +349,15 @@ export default function InternationalToursPage() {
         <div className="mx-auto max-w-7xl px-6 lg:px-10">
           <div className="text-center">
             <p className="text-sm font-semibold uppercase tracking-[0.35em] text-amber-500">
-              Popular International Destinations
+              {pageContent.secondary_heading}
             </p>
 
             <h2 className="mt-4 text-4xl font-bold text-slate-900 md:text-5xl">
-              Where will you go next?
+              {pageContent.section_heading}
             </h2>
 
             <p className="mx-auto mt-6 max-w-3xl text-lg leading-8 text-slate-600">
-              Explore our most-loved destinations and choose the experience that
-              matches your mood, budget and travel style.
+              {pageContent.section_text}
             </p>
           </div>
 
@@ -426,25 +482,26 @@ export default function InternationalToursPage() {
       <section className="bg-slate-950 py-24 text-white">
         <div className="mx-auto max-w-5xl px-6 text-center">
           <p className="text-sm font-semibold uppercase tracking-[0.35em] text-amber-400">
-            Not Sure Where To Go?
+            {pageContent.cta_eyebrow}
           </p>
 
           <h2 className="mt-4 text-4xl font-bold md:text-5xl">
-            Let us design your perfect international holiday.
+            {pageContent.cta_heading}
           </h2>
 
           <p className="mx-auto mt-6 max-w-2xl text-lg leading-8 text-slate-300">
-            Share your dates, budget and travel style. We’ll suggest the right
-            destination and create a personalised holiday plan for you.
+            {pageContent.cta_text}
           </p>
 
           <a
-            href="https://wa.me/919418041414?text=Hi%2C%20I%20want%20help%20planning%20an%20international%20holiday."
+            href={`https://wa.me/${whatsapp}?text=${encodeURIComponent(
+              "Hi, I want help planning an international holiday."
+            )}`}
             target="_blank"
             rel="noreferrer"
             className="mt-9 inline-block rounded-full bg-amber-400 px-8 py-4 font-semibold text-slate-950 transition hover:-translate-y-1 hover:bg-amber-300"
           >
-            Plan My International Trip
+            {pageContent.cta_label}
           </a>
         </div>
       </section>

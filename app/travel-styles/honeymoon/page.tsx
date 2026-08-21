@@ -1,3 +1,7 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { supabase } from "@/lib/supabase";
 import Link from "next/link";
 
 const destinations = [
@@ -46,12 +50,69 @@ const destinations = [
 ];
 
 export default function HoneymoonPage() {
+  const [pageContent, setPageContent] = useState({
+    hero_eyebrow: "Honeymoon Escapes",
+    hero_title: "Romantic journeys,",
+    hero_highlight: "made for two.",
+    hero_description:
+      "Private stays, beautiful destinations and unforgettable moments designed around the way you want to celebrate together.",
+    hero_image:
+      "https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=2000&q=90",
+    secondary_heading: "Popular Honeymoon Destinations",
+    section_heading: "Where will your story begin?",
+    section_text:
+      "Explore handpicked romantic destinations, from tropical islands and elegant cities to private beach escapes.",
+    cta_eyebrow: "Plan your honeymoon",
+    cta_heading:
+      "Your first big journey together should feel unforgettable.",
+    cta_text:
+      "Share your dates, budget and dream destination. We’ll help create a honeymoon designed around both of you.",
+    cta_label: "Plan My Honeymoon",
+  });
+
+  const [whatsapp, setWhatsapp] = useState("919418041414");
+
+  useEffect(() => {
+    const loadPageContent = async () => {
+      const [{ data: pageData, error: pageError }, { data: settingsData }] =
+        await Promise.all([
+          supabase
+            .from("page_content")
+            .select("content")
+            .eq("page_key", "honeymoon")
+            .single(),
+          supabase
+            .from("site_settings")
+            .select("whatsapp")
+            .eq("id", 1)
+            .maybeSingle(),
+        ]);
+
+      if (pageError) {
+        console.error("Honeymoon CMS load failed:", pageError);
+      }
+
+      if (pageData?.content) {
+        setPageContent((current) => ({
+          ...current,
+          ...(pageData.content as Record<string, string>),
+        }));
+      }
+
+      if (settingsData?.whatsapp) {
+        setWhatsapp(settingsData.whatsapp);
+      }
+    };
+
+    loadPageContent();
+  }, []);
+
   return (
     <main className="min-h-screen bg-[#fffaf0]">
       {/* Hero */}
       <section className="relative flex min-h-[78vh] items-end overflow-hidden bg-slate-950 text-white">
         <img
-          src="https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=2000&q=90"
+          src={pageContent.hero_image}
           alt="Romantic honeymoon escape"
           className="absolute inset-0 h-full w-full object-cover"
         />
@@ -63,19 +124,18 @@ export default function HoneymoonPage() {
         <div className="relative z-10 mx-auto w-full max-w-7xl px-6 pb-20 pt-36 lg:px-10">
           <div className="max-w-4xl">
             <p className="text-sm font-bold uppercase tracking-[0.35em] text-rose-300">
-              Honeymoon Escapes
+              {pageContent.hero_eyebrow}
             </p>
 
             <h1 className="mt-5 text-5xl font-bold leading-tight tracking-tight sm:text-6xl md:text-7xl">
-              Romantic journeys,
+              {pageContent.hero_title}
               <span className="block bg-gradient-to-r from-rose-300 via-pink-300 to-amber-300 bg-clip-text text-transparent">
-                made for two.
+                {pageContent.hero_highlight}
               </span>
             </h1>
 
             <p className="mt-6 max-w-3xl text-lg leading-8 text-slate-200 md:text-xl">
-              Private stays, beautiful destinations and unforgettable moments
-              designed around the way you want to celebrate together.
+              {pageContent.hero_description}
             </p>
 
             <div className="mt-8 flex flex-wrap gap-3">
@@ -103,17 +163,15 @@ export default function HoneymoonPage() {
         <div className="relative mx-auto max-w-7xl px-6 lg:px-10">
           <div className="mx-auto max-w-3xl text-center">
             <p className="text-sm font-bold uppercase tracking-[0.3em] text-rose-500">
-              Popular Honeymoon Destinations
+              {pageContent.secondary_heading}
             </p>
 
             <h2 className="mt-4 text-4xl font-bold leading-tight text-slate-950 md:text-5xl">
-              Where will your story
-              <span className="block text-rose-500">begin?</span>
+              {pageContent.section_heading}
             </h2>
 
             <p className="mt-5 text-lg leading-8 text-slate-600">
-              Explore handpicked romantic destinations, from tropical islands
-              and elegant cities to private beach escapes.
+              {pageContent.section_text}
             </p>
           </div>
 
@@ -227,25 +285,26 @@ export default function HoneymoonPage() {
       <section className="bg-slate-950 py-24 text-white">
         <div className="mx-auto max-w-5xl px-6 text-center">
           <p className="text-sm font-bold uppercase tracking-[0.3em] text-rose-300">
-            Plan your honeymoon
+            {pageContent.cta_eyebrow}
           </p>
 
           <h2 className="mt-4 text-4xl font-bold leading-tight md:text-5xl">
-            Your first big journey together should feel unforgettable.
+            {pageContent.cta_heading}
           </h2>
 
           <p className="mx-auto mt-6 max-w-2xl text-lg leading-8 text-slate-300">
-            Share your dates, budget and dream destination. We’ll help create a
-            honeymoon designed around both of you.
+            {pageContent.cta_text}
           </p>
 
           <a
-            href="https://wa.me/919418041414?text=Hi%2C%20I%20would%20like%20to%20plan%20a%20honeymoon%20trip."
+            href={`https://wa.me/${whatsapp}?text=${encodeURIComponent(
+              "Hi, I would like to plan a honeymoon trip."
+            )}`}
             target="_blank"
             rel="noreferrer"
             className="mt-9 inline-flex items-center gap-3 rounded-full bg-gradient-to-r from-rose-400 to-pink-400 px-8 py-4 font-bold text-white shadow-[0_14px_35px_rgba(244,63,94,0.25)] transition-all duration-300 hover:-translate-y-1"
           >
-            Plan My Honeymoon
+            {pageContent.cta_label}
             <span>→</span>
           </a>
         </div>

@@ -1,9 +1,7 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
-
-const WHATSAPP_NUMBER = "919418041414";
 
 export default function ContactPage() {
   const [name, setName] = useState("");
@@ -16,6 +14,71 @@ export default function ContactPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
   const [submitted, setSubmitted] = useState(false);
+
+  const [pageContent, setPageContent] = useState({
+    hero_eyebrow: "Contact Destination Travels",
+    hero_title: "Let's plan your",
+    hero_highlight: "next holiday.",
+    hero_description:
+      "Tell us where you want to go, when you want to travel and what kind of experience you're looking for.",
+    secondary_heading: "Get In Touch",
+    section_heading: "We're here to help you travel better.",
+    section_text:
+      "Contact us for domestic holidays, international packages, hotel bookings, flights, visa assistance and customised travel plans.",
+    form_eyebrow: "Start Planning",
+    form_heading: "Get your personalised holiday plan.",
+    form_text:
+      "Share a few details and submit your enquiry. WhatsApp is available separately if you'd rather chat with us directly.",
+    cta_heading: "Domestic or international — your next journey starts here.",
+    cta_text:
+      "Reach out to our team and let's turn your travel idea into a personalised holiday.",
+  });
+
+  const [siteSettings, setSiteSettings] = useState({
+    phone: "+91 94180 41414",
+    whatsapp: "919418041414",
+    office: "Dharamshala, Himachal Pradesh",
+  });
+
+  useEffect(() => {
+    const loadCms = async () => {
+      const [{ data: pageData, error: pageError }, { data: settingsData }] =
+        await Promise.all([
+          supabase
+            .from("page_content")
+            .select("content")
+            .eq("page_key", "contact")
+            .single(),
+          supabase
+            .from("site_settings")
+            .select("*")
+            .eq("id", 1)
+            .maybeSingle(),
+        ]);
+
+      if (pageError) {
+        console.error("Contact CMS load failed:", pageError);
+      }
+
+      if (pageData?.content) {
+        setPageContent((current) => ({
+          ...current,
+          ...(pageData.content as Record<string, string>),
+        }));
+      }
+
+      if (settingsData) {
+        setSiteSettings((current) => ({
+          ...current,
+          phone: settingsData.phone || current.phone,
+          whatsapp: settingsData.whatsapp || current.whatsapp,
+          office: settingsData.address || settingsData.office || current.office,
+        }));
+      }
+    };
+
+    loadCms();
+  }, []);
 
   const resetForm = () => {
     setName("");
@@ -81,7 +144,7 @@ Tentative Travel Dates: ${travelDate || "Not decided yet"}
 Trip details:
 ${message || "I would like help planning my trip."}`;
 
-    const whatsappUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(
+    const whatsappUrl = `https://wa.me/${siteSettings.whatsapp}?text=${encodeURIComponent(
       whatsappMessage
     )}`;
 
@@ -97,17 +160,16 @@ ${message || "I would like help planning my trip."}`;
 
         <div className="relative mx-auto max-w-7xl px-6 lg:px-10">
           <p className="text-sm font-semibold uppercase tracking-[0.35em] text-amber-400">
-            Contact Destination Travels
+            {pageContent.hero_eyebrow}
           </p>
 
           <h1 className="mt-5 max-w-4xl text-5xl font-bold leading-tight md:text-7xl">
-            Let&apos;s plan your
-            <span className="block text-amber-400">next holiday.</span>
+            {pageContent.hero_title}
+            <span className="block text-amber-400">{pageContent.hero_highlight}</span>
           </h1>
 
           <p className="mt-7 max-w-2xl text-lg leading-8 text-slate-300 md:text-xl">
-            Tell us where you want to go, when you want to travel and what kind
-            of experience you&apos;re looking for.
+            {pageContent.hero_description}
           </p>
         </div>
       </section>
@@ -118,21 +180,20 @@ ${message || "I would like help planning my trip."}`;
           {/* Contact Details */}
           <div>
             <p className="text-sm font-semibold uppercase tracking-[0.3em] text-amber-500">
-              Get In Touch
+              {pageContent.secondary_heading}
             </p>
 
             <h2 className="mt-4 text-4xl font-bold text-slate-900 md:text-5xl">
-              We&apos;re here to help you travel better.
+              {pageContent.section_heading}
             </h2>
 
             <p className="mt-6 max-w-xl text-lg leading-8 text-slate-600">
-              Contact us for domestic holidays, international packages, hotel
-              bookings, flights, visa assistance and customised travel plans.
+              {pageContent.section_text}
             </p>
 
             <div className="mt-10 space-y-5">
               <a
-                href="tel:+919418041414"
+                href={`tel:${siteSettings.phone.replace(/\s/g, "")}`}
                 className="block rounded-3xl border border-slate-200 bg-slate-50 p-6 transition hover:border-amber-400 hover:bg-white hover:shadow-lg"
               >
                 <p className="text-sm font-semibold uppercase tracking-[0.2em] text-amber-500">
@@ -140,12 +201,12 @@ ${message || "I would like help planning my trip."}`;
                 </p>
 
                 <p className="mt-2 text-2xl font-bold text-slate-900">
-                  +91 94180 41414
+                  {siteSettings.phone}
                 </p>
               </a>
 
               <a
-                href="https://wa.me/919418041414"
+                href={`https://wa.me/${siteSettings.whatsapp}`}
                 target="_blank"
                 rel="noreferrer"
                 className="block rounded-3xl border border-slate-200 bg-slate-50 p-6 transition hover:border-amber-400 hover:bg-white hover:shadow-lg"
@@ -165,7 +226,7 @@ ${message || "I would like help planning my trip."}`;
                 </p>
 
                 <p className="mt-2 text-xl font-bold text-slate-900">
-                  Dharamshala, Himachal Pradesh
+                  {siteSettings.office}
                 </p>
               </div>
             </div>
@@ -174,16 +235,15 @@ ${message || "I would like help planning my trip."}`;
           {/* Enquiry Card */}
           <div className="rounded-[2rem] bg-slate-950 p-8 text-white shadow-2xl md:p-10">
             <p className="text-sm font-semibold uppercase tracking-[0.3em] text-amber-400">
-              Start Planning
+              {pageContent.form_eyebrow}
             </p>
 
             <h2 className="mt-4 text-3xl font-bold md:text-4xl">
-              Get your personalised holiday plan.
+              {pageContent.form_heading}
             </h2>
 
             <p className="mt-5 leading-7 text-slate-300">
-              Share a few details and submit your enquiry. WhatsApp is available
-              separately if you&apos;d rather chat with us directly.
+              {pageContent.form_text}
             </p>
 
             {submitted ? (
@@ -313,12 +373,11 @@ ${message || "I would like help planning my trip."}`;
       <section className="bg-slate-50 py-16">
         <div className="mx-auto max-w-7xl px-6 text-center lg:px-10">
           <h2 className="text-3xl font-bold text-slate-900">
-            Domestic or international — your next journey starts here.
+            {pageContent.cta_heading}
           </h2>
 
           <p className="mx-auto mt-4 max-w-2xl leading-7 text-slate-600">
-            Reach out to our team and let&apos;s turn your travel idea into a
-            personalised holiday.
+            {pageContent.cta_text}
           </p>
         </div>
       </section>

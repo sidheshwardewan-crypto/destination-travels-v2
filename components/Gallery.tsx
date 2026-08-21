@@ -1,9 +1,11 @@
 "use client";
 
 import { motion } from "framer-motion";
+import { useEffect, useState } from "react";
+import { supabase } from "@/lib/supabase";
 import { usePageTransition } from "@/components/TransitionProvider";
 
-const gallery = [
+const fallbackGallery = [
   {
     image:
       "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1600&q=90",
@@ -101,6 +103,42 @@ const galleryItem = {
 
 export default function Gallery() {
   const { navigate, transitioning } = usePageTransition();
+  const [gallery, setGallery] = useState(fallbackGallery);
+  const [galleryHeading, setGalleryHeading] = useState("Travel inspiration");
+
+  useEffect(() => {
+    const loadGallery = async () => {
+      const [{ data: items }, { data: section }] = await Promise.all([
+        supabase
+          .from("gallery_items")
+          .select("id,image,destination,caption,size,href,published,sort_order")
+          .eq("published", true)
+          .order("sort_order", { ascending: true }),
+        supabase
+          .from("homepage_sections")
+          .select("content")
+          .eq("section_key", "gallery")
+          .maybeSingle(),
+      ]);
+
+      if (items && items.length > 0) {
+        setGallery(
+          items.map((item) => ({
+            image: item.image,
+            destination: item.destination,
+            caption: item.caption,
+            size: item.size || "",
+            href: item.href || "/",
+          }))
+        );
+      }
+
+      const heading = (section?.content as { heading?: string } | null)?.heading;
+      if (heading) setGalleryHeading(heading);
+    };
+
+    loadGallery();
+  }, []);
 
   const handleNavigation = (
     event: React.MouseEvent<HTMLAnchorElement>,
@@ -145,7 +183,7 @@ export default function Gallery() {
             </div>
 
             <h2 className="mt-5 max-w-3xl text-4xl font-bold leading-tight tracking-[-0.04em] text-slate-950 sm:text-5xl lg:text-6xl">
-              Every picture holds
+              {galleryHeading}
               <span className="block text-amber-500">
                 a story worth living.
               </span>

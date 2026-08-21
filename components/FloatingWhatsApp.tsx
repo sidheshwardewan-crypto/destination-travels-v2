@@ -1,6 +1,14 @@
 "use client";
 
+import { usePathname } from "next/navigation";
+
 export default function FloatingWhatsApp() {
+  const pathname = usePathname();
+
+  if (pathname.startsWith("/admin")) {
+    return null;
+  }
+
   const whatsappMessage =
     "Hi, I am interested in planning a holiday with Destination Travels.";
 

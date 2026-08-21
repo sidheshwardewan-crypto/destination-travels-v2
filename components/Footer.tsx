@@ -1,3 +1,11 @@
+
+
+
+"use client";
+
+import { useEffect, useState } from "react";
+import { supabase } from "@/lib/supabase";
+
 const iconClassName = "h-5 w-5";
 
 function PhoneIcon() {
@@ -75,30 +83,79 @@ const footerLinks = [
   },
 ];
 
-const contactButtons = [
-  {
-    name: "WhatsApp",
-    icon: <WhatsAppIcon />,
-    href: "https://wa.me/919418041414?text=Hi%2C%20I%20would%20like%20help%20planning%20my%20holiday.",
-  },
-  {
-    name: "Email",
-    icon: <MailIcon />,
-    href: "mailto:destinationtravels@hotmail.com",
-  },
-  {
-    name: "Instagram",
-    icon: <InstagramIcon />,
-    href: "https://www.instagram.com/destinationtravels01/?hl=en",
-  },
-  {
-    name: "Google Maps",
-    icon: <MapPinIcon />,
-    href: "https://www.google.com/maps/place/Destination+Travels/@32.1545516,76.2965904,17z/data=!3m1!4b1!4m6!3m5!1s0x391b51faaec3128f:0xf9d5d6edbc0bd302!8m2!3d32.1545516!4d76.2965904!16s%2Fg%2F11rk4dky39",
-  },
-];
+
 
 export default function Footer() {
+  const [settings, setSettings] = useState({
+    phone: "+91 94180 41414",
+    whatsapp: "919418041414",
+    email: "destinationtravels@hotmail.com",
+    office_address:
+      "VPO Bagli, Tehsil Dharamshala, District Kangra, Himachal Pradesh",
+    instagram: "https://www.instagram.com/destinationtravels01/?hl=en",
+    facebook: "",
+    youtube: "",
+    footer_text:
+      "Creating meaningful domestic and international travel experiences for families, couples, students and groups since 1996.",
+  });
+
+  useEffect(() => {
+    const loadSettings = async () => {
+      const { data, error } = await supabase
+        .from("site_settings")
+        .select("*")
+        .eq("id", 1)
+        .maybeSingle();
+
+      if (error) {
+        console.error("Footer settings load failed:", error);
+        return;
+      }
+
+      if (data) {
+        setSettings((current) => ({
+          ...current,
+          ...data,
+          phone: data.phone || current.phone,
+          whatsapp: data.whatsapp || current.whatsapp,
+          email: data.email || current.email,
+          office_address: data.office_address || current.office_address,
+          instagram: data.instagram || current.instagram,
+          footer_text: data.footer_text || current.footer_text,
+        }));
+      }
+    };
+
+    loadSettings();
+  }, []);
+
+  const cleanPhone = settings.phone.replace(/[^\d+]/g, "");
+
+  const contactButtons = [
+    {
+      name: "WhatsApp",
+      icon: <WhatsAppIcon />,
+      href: `https://wa.me/${settings.whatsapp}?text=${encodeURIComponent(
+        "Hi, I would like help planning my holiday."
+      )}`,
+    },
+    {
+      name: "Email",
+      icon: <MailIcon />,
+      href: `mailto:${settings.email}`,
+    },
+    {
+      name: "Instagram",
+      icon: <InstagramIcon />,
+      href: settings.instagram,
+    },
+    {
+      name: "Google Maps",
+      icon: <MapPinIcon />,
+      href: "https://www.google.com/maps/place/Destination+Travels/@32.1545516,76.2965904,17z/data=!3m1!4b1!4m6!3m5!1s0x391b51faaec3128f:0xf9d5d6edbc0bd302!8m2!3d32.1545516!4d76.2965904!16s%2Fg%2F11rk4dky39",
+    },
+  ];
+
   return (
     <>
       {/* Final call-to-action */}
@@ -133,7 +190,9 @@ export default function Footer() {
 
             <div className="mt-10 flex flex-col justify-center gap-4 sm:flex-row">
               <a
-                href="https://wa.me/919418041414?text=Hi%2C%20I%20would%20like%20help%20planning%20my%20holiday."
+                href={`https://wa.me/${settings.whatsapp}?text=${encodeURIComponent(
+                  "Hi, I would like help planning my holiday."
+                )}`}
                 target="_blank"
                 rel="noreferrer"
                 className="group inline-flex items-center justify-center gap-3 rounded-full bg-slate-950 px-8 py-4 font-semibold text-white shadow-lg transition-all duration-300 hover:-translate-y-1 hover:scale-[1.02] hover:bg-slate-900 hover:shadow-2xl"
@@ -181,25 +240,23 @@ export default function Footer() {
               </a>
 
               <p className="mt-7 max-w-md leading-7 text-slate-400">
-                Creating meaningful domestic and international travel
-                experiences for families, couples, students and groups since
-                1996.
+                {settings.footer_text}
               </p>
 
               <div className="mt-8 space-y-4">
                 <a
-                  href="tel:+919418041414"
+                  href={`tel:${cleanPhone}`}
                   className="group flex items-start gap-4 text-sm text-slate-300 transition hover:text-white"
                 >
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.05] transition group-hover:border-amber-400/40 group-hover:bg-amber-400 group-hover:text-slate-950">
                     <PhoneIcon />
                   </span>
 
-                  <span className="pt-2.5">+91 94180 41414</span>
+                  <span className="pt-2.5">{settings.phone}</span>
                 </a>
 
                 <a
-                  href="mailto:destinationtravels@hotmail.com"
+                  href={`mailto:${settings.email}`}
                   className="group flex items-start gap-4 text-sm text-slate-300 transition hover:text-white"
                 >
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.05] transition group-hover:border-amber-400/40 group-hover:bg-amber-400 group-hover:text-slate-950">
@@ -207,7 +264,7 @@ export default function Footer() {
                   </span>
 
                   <span className="break-all pt-2.5">
-                    destinationtravels@hotmail.com
+                    {settings.email}
                   </span>
                 </a>
 
@@ -222,8 +279,7 @@ export default function Footer() {
                   </span>
 
                   <span className="max-w-sm pt-2">
-                    VPO Bagli, Tehsil Dharamshala, District Kangra, Himachal
-                    Pradesh
+                    {settings.office_address}
                   </span>
                 </a>
               </div>
@@ -297,7 +353,9 @@ export default function Footer() {
                   </div>
 
                   <a
-                    href="https://wa.me/919418041414?text=Hi%2C%20please%20help%20me%20choose%20a%20holiday%20destination."
+                    href={`https://wa.me/${settings.whatsapp}?text=${encodeURIComponent(
+                      "Hi, please help me choose a holiday destination."
+                    )}`}
                     target="_blank"
                     rel="noreferrer"
                     className="group inline-flex shrink-0 items-center justify-center gap-3 rounded-full bg-amber-400 px-6 py-3.5 text-sm font-bold text-slate-950 transition-all duration-300 hover:-translate-y-1 hover:bg-amber-300"

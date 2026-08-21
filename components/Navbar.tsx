@@ -1,3 +1,4 @@
+
 "use client";
 
 import Link from "next/link";
@@ -34,6 +35,10 @@ const navLinks = [
 
 export default function Navbar() {
   const pathname = usePathname();
+
+  if (pathname.startsWith("/admin")) {
+    return null;
+  }
   const { navigate, transitioning } = usePageTransition();
 
   const [menuOpen, setMenuOpen] = useState(false);

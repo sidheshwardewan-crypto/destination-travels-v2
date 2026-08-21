@@ -98,6 +98,14 @@ export default function DestinationGrid() {
   const [destinations, setDestinations] =
     useState<DestinationCard[]>(fallbackDestinations);
   const [wishlist, setWishlist] = useState<WishlistItem[]>([]);
+  const [sectionContent, setSectionContent] = useState({
+    eyebrow: "Explore India",
+    heading: "Beautiful places.",
+    highlight: "Unforgettable experiences.",
+    text:
+      "Discover handpicked destinations across India, each offering its own culture, scenery and way of travelling.",
+    button: "View holiday packages",
+  });
 
   useEffect(() => {
     const loadPackages = async () => {
@@ -132,6 +140,34 @@ export default function DestinationGrid() {
     };
 
     loadPackages();
+  }, []);
+
+  useEffect(() => {
+    const loadSection = async () => {
+      const { data, error } = await supabase
+        .from("page_content")
+        .select("content")
+        .eq("page_key", "domestic")
+        .single();
+
+      if (error) {
+        console.error("Domestic destination section CMS load failed:", error);
+        return;
+      }
+
+      const page = (data?.content ?? {}) as Record<string, any>;
+
+      setSectionContent((current) => ({
+        ...current,
+        eyebrow: page.secondary_heading || current.eyebrow,
+        heading: page.section_heading || current.heading,
+        highlight: page.section_highlight || current.highlight,
+        text: page.section_text || current.text,
+        button: page.destination_button || current.button,
+      }));
+    };
+
+    loadSection();
   }, []);
 
   useEffect(() => {
@@ -201,20 +237,19 @@ export default function DestinationGrid() {
               <span className="h-px w-10 bg-amber-500" />
 
               <p className="text-sm font-semibold uppercase tracking-[0.35em] text-amber-500">
-                Explore India
+                {sectionContent.eyebrow}
               </p>
             </div>
 
             <h2 className="mt-5 max-w-3xl text-4xl font-bold leading-tight tracking-tight text-slate-900 md:text-5xl">
-              Beautiful places.
+              {sectionContent.heading}
               <span className="block text-amber-500">
-                Unforgettable experiences.
+                {sectionContent.highlight}
               </span>
             </h2>
 
             <p className="mt-5 max-w-2xl text-lg leading-8 text-slate-600">
-              Discover handpicked destinations across India, each offering its
-              own culture, scenery and way of travelling.
+              {sectionContent.text}
             </p>
           </div>
 
@@ -222,7 +257,7 @@ export default function DestinationGrid() {
             href="#domestic-packages"
             className="group inline-flex w-fit items-center gap-3 rounded-full border border-slate-300 bg-white px-6 py-3 text-sm font-semibold text-slate-900 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-slate-950 hover:bg-slate-950 hover:text-white"
           >
-            View holiday packages
+            {sectionContent.button}
 
             <span className="transition-transform duration-300 group-hover:translate-x-1">
               →

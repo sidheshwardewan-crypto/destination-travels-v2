@@ -1,3 +1,7 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { supabase } from "@/lib/supabase";
 import Link from "next/link";
 
 const destinations = [
@@ -46,12 +50,56 @@ const destinations = [
 ];
 
 export default function FamilyHolidaysPage() {
+  const [pageContent, setPageContent] = useState({
+    hero_eyebrow: "Family Holidays",
+    hero_title: "More time together.",
+    hero_highlight: "More memories to keep.",
+    hero_description:
+      "Comfortable, enjoyable and thoughtfully planned holidays for families who want to explore without the stress.",
+    hero_image:
+      "https://images.unsplash.com/photo-1504150558240-0b4fd8946624?auto=format&fit=crop&w=2000&q=90",
+    secondary_heading: "Popular Family Destinations",
+    section_heading: "Trips everyone in the family can enjoy.",
+    section_text:
+      "From easy international city breaks to relaxing beach holidays, choose destinations with something memorable for every generation.",
+    cta_eyebrow: "Plan your family holiday",
+    cta_heading: "Tell us who’s travelling. We’ll plan the rest.",
+    cta_text:
+      "Share your dates, family size, budget and destination ideas and we’ll help create a holiday everyone can look forward to.",
+    cta_label: "Plan Family Holiday",
+  });
+
+  const [whatsapp, setWhatsapp] = useState("919418041414");
+
+  useEffect(() => {
+    const loadPageContent = async () => {
+      const [{ data: pageData, error: pageError }, { data: settingsData }] =
+        await Promise.all([
+          supabase.from("page_content").select("content").eq("page_key", "family-holidays").single(),
+          supabase.from("site_settings").select("whatsapp").eq("id", 1).maybeSingle(),
+        ]);
+
+      if (pageError) console.error("Family Holidays CMS load failed:", pageError);
+
+      if (pageData?.content) {
+        setPageContent((current) => ({
+          ...current,
+          ...(pageData.content as Record<string, string>),
+        }));
+      }
+
+      if (settingsData?.whatsapp) setWhatsapp(settingsData.whatsapp);
+    };
+
+    loadPageContent();
+  }, []);
+
   return (
     <main className="min-h-screen bg-[#fffaf0]">
       {/* Hero */}
       <section className="relative flex min-h-[78vh] items-end overflow-hidden bg-slate-950 text-white">
         <img
-          src="https://images.unsplash.com/photo-1504150558240-0b4fd8946624?auto=format&fit=crop&w=2000&q=90"
+          src={pageContent.hero_image}
           alt="Family holiday"
           className="absolute inset-0 h-full w-full object-cover"
         />
@@ -63,19 +111,18 @@ export default function FamilyHolidaysPage() {
         <div className="relative z-10 mx-auto w-full max-w-7xl px-6 pb-20 pt-36 lg:px-10">
           <div className="max-w-4xl">
             <p className="text-sm font-bold uppercase tracking-[0.35em] text-amber-300">
-              Family Holidays
+              {pageContent.hero_eyebrow}
             </p>
 
             <h1 className="mt-5 text-5xl font-bold leading-tight tracking-tight sm:text-6xl md:text-7xl">
-              More time together.
+              {pageContent.hero_title}
               <span className="block text-amber-300">
-                More memories to keep.
+                {pageContent.hero_highlight}
               </span>
             </h1>
 
             <p className="mt-6 max-w-3xl text-lg leading-8 text-slate-200 md:text-xl">
-              Comfortable, enjoyable and thoughtfully planned holidays for
-              families who want to explore without the stress.
+              {pageContent.hero_description}
             </p>
 
             <div className="mt-8 flex flex-wrap gap-3">
@@ -103,17 +150,15 @@ export default function FamilyHolidaysPage() {
         <div className="relative mx-auto max-w-7xl px-6 lg:px-10">
           <div className="mx-auto max-w-3xl text-center">
             <p className="text-sm font-bold uppercase tracking-[0.3em] text-amber-500">
-              Popular Family Destinations
+              {pageContent.secondary_heading}
             </p>
 
             <h2 className="mt-4 text-4xl font-bold leading-tight text-slate-950 md:text-5xl">
-              Trips everyone in the family
-              <span className="block text-amber-500">can enjoy.</span>
+              {pageContent.section_heading}
             </h2>
 
             <p className="mt-5 text-lg leading-8 text-slate-600">
-              From easy international city breaks to relaxing beach holidays,
-              choose destinations with something memorable for every generation.
+              {pageContent.section_text}
             </p>
           </div>
 
@@ -227,25 +272,26 @@ export default function FamilyHolidaysPage() {
       <section className="bg-slate-950 py-24 text-white">
         <div className="mx-auto max-w-5xl px-6 text-center">
           <p className="text-sm font-bold uppercase tracking-[0.3em] text-amber-300">
-            Plan your family holiday
+            {pageContent.cta_eyebrow}
           </p>
 
           <h2 className="mt-4 text-4xl font-bold leading-tight md:text-5xl">
-            Tell us who’s travelling. We’ll plan the rest.
+            {pageContent.cta_heading}
           </h2>
 
           <p className="mx-auto mt-6 max-w-2xl text-lg leading-8 text-slate-300">
-            Share your dates, family size, budget and destination ideas and
-            we’ll help create a holiday everyone can look forward to.
+            {pageContent.cta_text}
           </p>
 
           <a
-            href="https://wa.me/919418041414?text=Hi%2C%20I%20would%20like%20to%20plan%20a%20family%20holiday."
+            href={`https://wa.me/${whatsapp}?text=${encodeURIComponent(
+              "Hi, I would like to plan a family holiday."
+            )}`}
             target="_blank"
             rel="noreferrer"
             className="mt-9 inline-flex items-center gap-3 rounded-full bg-amber-400 px-8 py-4 font-bold text-slate-950 transition-all duration-300 hover:-translate-y-1 hover:bg-amber-300"
           >
-            Plan Family Holiday
+            {pageContent.cta_label}
             <span>→</span>
           </a>
         </div>

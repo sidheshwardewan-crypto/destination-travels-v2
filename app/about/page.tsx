@@ -1,4 +1,62 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { supabase } from "@/lib/supabase";
+
 export default function AboutPage() {
+  const [pageContent, setPageContent] = useState({
+    hero_eyebrow: "About Destination Travels",
+    hero_title: "Holidays planned with care,",
+    hero_highlight: "memories made for life.",
+    hero_description:
+      "We create personalised domestic and international holidays built around your budget, travel style and expectations.",
+    secondary_heading: "Our Story",
+    section_heading: "Travel planning that feels personal.",
+    section_text:
+      "Destination Travels was created with one simple idea: planning a holiday should feel exciting, not stressful. From helping you choose the right destination to selecting hotels, transfers and experiences, we guide you through every step and create a holiday that suits you.",
+    cta_heading: "Let’s create a holiday you’ll always remember.",
+    cta_text:
+      "Share your destination, dates and budget, and we’ll help you plan the right trip.",
+    cta_label: "Plan My Holiday",
+  });
+
+  const [whatsapp, setWhatsapp] = useState("919418041414");
+
+  useEffect(() => {
+    const loadPageContent = async () => {
+      const [{ data: pageData, error: pageError }, { data: settingsData }] =
+        await Promise.all([
+          supabase
+            .from("page_content")
+            .select("content")
+            .eq("page_key", "about")
+            .single(),
+          supabase
+            .from("site_settings")
+            .select("whatsapp")
+            .eq("id", 1)
+            .maybeSingle(),
+        ]);
+
+      if (pageError) {
+        console.error("About CMS load failed:", pageError);
+      }
+
+      if (pageData?.content) {
+        setPageContent((current) => ({
+          ...current,
+          ...(pageData.content as Record<string, string>),
+        }));
+      }
+
+      if (settingsData?.whatsapp) {
+        setWhatsapp(settingsData.whatsapp);
+      }
+    };
+
+    loadPageContent();
+  }, []);
+
   return (
     <main className="min-h-screen bg-white">
       {/* Hero */}
@@ -8,19 +66,18 @@ export default function AboutPage() {
 
         <div className="relative mx-auto max-w-7xl px-6 lg:px-10">
           <p className="text-sm font-semibold uppercase tracking-[0.35em] text-amber-400">
-            About Destination Travels
+            {pageContent.hero_eyebrow}
           </p>
 
           <h1 className="mt-5 max-w-4xl text-5xl font-bold leading-tight md:text-7xl">
-            Holidays planned with care,
+            {pageContent.hero_title}
             <span className="block text-amber-400">
-              memories made for life.
+              {pageContent.hero_highlight}
             </span>
           </h1>
 
           <p className="mt-7 max-w-3xl text-lg leading-8 text-slate-300 md:text-xl">
-            We create personalised domestic and international holidays built
-            around your budget, travel style and expectations.
+            {pageContent.hero_description}
           </p>
         </div>
       </section>
@@ -30,22 +87,15 @@ export default function AboutPage() {
         <div className="mx-auto grid max-w-7xl gap-14 px-6 lg:grid-cols-2 lg:items-center lg:px-10">
           <div>
             <p className="text-sm font-semibold uppercase tracking-[0.3em] text-amber-500">
-              Our Story
+              {pageContent.secondary_heading}
             </p>
 
             <h2 className="mt-4 text-4xl font-bold text-slate-900 md:text-5xl">
-              Travel planning that feels personal.
+              {pageContent.section_heading}
             </h2>
 
             <p className="mt-6 text-lg leading-8 text-slate-600">
-              Destination Travels was created with one simple idea: planning a
-              holiday should feel exciting, not stressful.
-            </p>
-
-            <p className="mt-5 text-lg leading-8 text-slate-600">
-              From helping you choose the right destination to selecting hotels,
-              transfers and experiences, we guide you through every step and
-              create a holiday that suits you.
+              {pageContent.section_text}
             </p>
 
             <p className="mt-5 text-lg leading-8 text-slate-600">
@@ -122,21 +172,22 @@ export default function AboutPage() {
           </p>
 
           <h2 className="mt-4 text-4xl font-bold md:text-5xl">
-            Let’s create a holiday you’ll always remember.
+            {pageContent.cta_heading}
           </h2>
 
           <p className="mx-auto mt-6 max-w-2xl text-lg leading-8 text-slate-300">
-            Share your destination, dates and budget, and we’ll help you plan
-            the right trip.
+            {pageContent.cta_text}
           </p>
 
           <a
-            href="https://wa.me/919418041414?text=Hi%2C%20I%20want%20help%20planning%20my%20holiday."
+            href={`https://wa.me/${whatsapp}?text=${encodeURIComponent(
+              "Hi, I want help planning my holiday."
+            )}`}
             target="_blank"
             rel="noreferrer"
             className="mt-9 inline-block rounded-full bg-amber-400 px-8 py-4 font-semibold text-slate-950 transition hover:-translate-y-1 hover:bg-amber-300"
           >
-            Plan My Holiday
+            {pageContent.cta_label}
           </a>
         </div>
       </section>

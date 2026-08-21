@@ -1,4 +1,42 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { supabase } from "@/lib/supabase";
 export default function CorporateTravelPage() {
+  const [pageContent, setPageContent] = useState({
+    hero_eyebrow: "Corporate Travel",
+    hero_title: "Business travel,",
+    hero_highlight: "planned beyond the basics.",
+    hero_description:
+      "From conferences and incentive travel to team trips and complete corporate movement, we manage the details so your people can stay focused on the purpose of the journey.",
+    hero_image:
+      "https://images.unsplash.com/photo-1511578314322-379afb476865?auto=format&fit=crop&w=2200&q=90",
+    secondary_heading: "Professional travel solutions",
+    section_heading: "Every business journey needs reliable coordination.",
+    section_text:
+      "Corporate travel involves more than booking rooms and tickets. We help organise complete journeys around group size, business purpose, schedule, destination and budget.",
+    cta_eyebrow: "Corporate Enquiries",
+    cta_heading: "Planning travel for your team or organisation?",
+    cta_text:
+      "Share your destination, travel dates, group size and requirements. We’ll help build a practical travel plan around your organisation.",
+    cta_label: "Start Corporate Enquiry",
+  });
+  const [whatsapp, setWhatsapp] = useState("919418041414");
+
+  useEffect(() => {
+    const loadPageContent = async () => {
+      const [{ data: pageData, error: pageError }, { data: settingsData }] =
+        await Promise.all([
+          supabase.from("page_content").select("content").eq("page_key", "corporate-travel").single(),
+          supabase.from("site_settings").select("whatsapp").eq("id", 1).maybeSingle(),
+        ]);
+      if (pageError) console.error("Corporate Travel CMS load failed:", pageError);
+      if (pageData?.content) setPageContent((current) => ({ ...current, ...(pageData.content as Record<string,string>) }));
+      if (settingsData?.whatsapp) setWhatsapp(settingsData.whatsapp);
+    };
+    loadPageContent();
+  }, []);
+
   const services = [
     {
       icon: "✦",
@@ -46,7 +84,7 @@ export default function CorporateTravelPage() {
       {/* Hero */}
       <section className="relative flex min-h-[80vh] items-end overflow-hidden bg-[#17130f] text-white">
         <img
-          src="https://images.unsplash.com/photo-1511578314322-379afb476865?auto=format&fit=crop&w=2200&q=90"
+          src={pageContent.hero_image}
           alt="Corporate travel and events"
           className="absolute inset-0 h-full w-full object-cover"
         />
@@ -61,26 +99,24 @@ export default function CorporateTravelPage() {
               <span className="h-px w-10 bg-amber-400" />
 
               <p className="text-sm font-bold uppercase tracking-[0.35em] text-amber-300">
-                Corporate Travel
+                {pageContent.hero_eyebrow}
               </p>
             </div>
 
             <h1 className="mt-6 text-5xl font-bold leading-tight tracking-tight sm:text-6xl md:text-7xl">
-              Business travel,
-              <span className="block text-amber-300">
-                planned beyond the basics.
-              </span>
+              {pageContent.hero_title}
+              <span className="block text-amber-300">{pageContent.hero_highlight}</span>
             </h1>
 
             <p className="mt-6 max-w-3xl text-lg leading-8 text-white/75 md:text-xl">
-              From conferences and incentive travel to team trips and complete
-              corporate movement, we manage the details so your people can stay
-              focused on the purpose of the journey.
+              {pageContent.hero_description}
             </p>
 
             <div className="mt-9 flex flex-wrap gap-4">
               <a
-                href="https://wa.me/919418041414?text=Hi%2C%20I%20would%20like%20to%20discuss%20corporate%20travel%20requirements."
+                href={`https://wa.me/${whatsapp}?text=${encodeURIComponent(
+                  "Hi, I would like to discuss corporate travel requirements."
+                )}`}
                 target="_blank"
                 rel="noreferrer"
                 className="group inline-flex items-center gap-3 rounded-full bg-amber-400 px-8 py-4 font-bold text-[#17130f] shadow-xl transition-all duration-300 hover:-translate-y-1 hover:bg-amber-300"
@@ -128,20 +164,15 @@ export default function CorporateTravelPage() {
         <div className="mx-auto grid max-w-7xl gap-12 px-6 lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:px-10">
           <div>
             <p className="text-sm font-bold uppercase tracking-[0.3em] text-amber-600">
-              Professional travel solutions
+              {pageContent.secondary_heading}
             </p>
 
             <h2 className="mt-4 text-4xl font-bold leading-tight tracking-tight text-[#211a16] md:text-5xl">
-              Every business journey needs
-              <span className="block text-amber-600">
-                reliable coordination.
-              </span>
+              {pageContent.section_heading}
             </h2>
 
             <p className="mt-6 text-lg leading-8 text-stone-600">
-              Corporate travel involves more than booking rooms and tickets. We
-              help organise complete journeys around group size, business
-              purpose, schedule, destination and budget.
+              {pageContent.section_text}
             </p>
 
             <p className="mt-5 text-lg leading-8 text-stone-600">
@@ -259,25 +290,26 @@ export default function CorporateTravelPage() {
 
         <div className="relative mx-auto max-w-5xl px-6 text-center">
           <p className="text-sm font-bold uppercase tracking-[0.3em] text-white/70">
-            Corporate Enquiries
+            {pageContent.cta_eyebrow}
           </p>
 
           <h2 className="mt-4 text-4xl font-bold leading-tight md:text-5xl">
-            Planning travel for your team or organisation?
+            {pageContent.cta_heading}
           </h2>
 
           <p className="mx-auto mt-6 max-w-2xl text-lg leading-8 text-white/80">
-            Share your destination, travel dates, group size and requirements.
-            We’ll help build a practical travel plan around your organisation.
+            {pageContent.cta_text}
           </p>
 
           <a
-            href="https://wa.me/919418041414?text=Hi%2C%20I%20would%20like%20to%20discuss%20a%20corporate%20travel%20requirement."
+            href={`https://wa.me/${whatsapp}?text=${encodeURIComponent(
+              "Hi, I would like to discuss a corporate travel requirement."
+            )}`}
             target="_blank"
             rel="noreferrer"
             className="mt-9 inline-flex items-center gap-3 rounded-full bg-[#211a16] px-8 py-4 font-bold text-white shadow-xl transition-all duration-300 hover:-translate-y-1 hover:bg-black"
           >
-            Start Corporate Enquiry
+            {pageContent.cta_label}
             <span>→</span>
           </a>
         </div>

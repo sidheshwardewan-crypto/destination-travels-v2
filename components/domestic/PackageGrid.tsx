@@ -65,6 +65,14 @@ export default function PackageGrid() {
     useState<PackageCard[]>(fallbackPackages);
   const [wishlist, setWishlist] = useState<WishlistItem[]>([]);
   const [wishlistReady, setWishlistReady] = useState(false);
+  const [sectionContent, setSectionContent] = useState({
+    eyebrow: "Curated holidays",
+    heading: "Holidays designed around",
+    highlight: " how you travel.",
+    text:
+      "Thoughtfully planned journeys with comfortable stays, memorable experiences and room to make every trip your own.",
+    button: "Create a custom holiday",
+  });
 
   useEffect(() => {
     const loadPackages = async () => {
@@ -122,6 +130,34 @@ export default function PackageGrid() {
     };
 
     loadPackages();
+  }, []);
+
+  useEffect(() => {
+    const loadSection = async () => {
+      const { data, error } = await supabase
+        .from("page_content")
+        .select("content")
+        .eq("page_key", "domestic")
+        .single();
+
+      if (error) {
+        console.error("Domestic package section CMS load failed:", error);
+        return;
+      }
+
+      const page = (data?.content ?? {}) as Record<string, any>;
+
+      setSectionContent((current) => ({
+        ...current,
+        eyebrow: page.package_eyebrow || current.eyebrow,
+        heading: page.package_heading || current.heading,
+        highlight: page.package_highlight || current.highlight,
+        text: page.package_text || current.text,
+        button: page.package_button || current.button,
+      }));
+    };
+
+    loadSection();
   }, []);
 
   useEffect(() => {
@@ -190,20 +226,19 @@ export default function PackageGrid() {
             <span className="h-px w-10 bg-amber-500" />
 
             <p className="text-sm font-semibold uppercase tracking-[0.35em] text-amber-500">
-              Curated holidays
+              {sectionContent.eyebrow}
             </p>
 
             <span className="h-px w-10 bg-amber-500" />
           </div>
 
           <h2 className="mx-auto mt-5 max-w-3xl text-4xl font-bold leading-tight tracking-tight text-slate-900 md:text-5xl">
-            Holidays designed around
-            <span className="text-amber-500"> how you travel.</span>
+            {sectionContent.heading}
+            <span className="text-amber-500">{sectionContent.highlight}</span>
           </h2>
 
           <p className="mx-auto mt-5 max-w-2xl text-lg leading-8 text-slate-600">
-            Thoughtfully planned journeys with comfortable stays, memorable
-            experiences and room to make every trip your own.
+            {sectionContent.text}
           </p>
         </div>
 
@@ -345,7 +380,7 @@ export default function PackageGrid() {
             href="/#trip-planner"
             className="group inline-flex items-center gap-3 rounded-full border border-slate-300 bg-white px-7 py-4 font-semibold text-slate-900 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-slate-950 hover:bg-slate-950 hover:text-white hover:shadow-xl"
           >
-            Create a custom holiday
+            {sectionContent.button}
 
             <span className="transition-transform duration-300 group-hover:translate-x-1">
               →

@@ -1,3 +1,7 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { supabase } from "@/lib/supabase";
 import Link from "next/link";
 
 const destinations = [
@@ -46,12 +50,46 @@ const destinations = [
 ];
 
 export default function GroupToursPage() {
+  const [pageContent, setPageContent] = useState({
+    hero_eyebrow: "Group Tours",
+    hero_title: "Better together.",
+    hero_highlight: "Bigger memories, less stress.",
+    hero_description:
+      "Smoothly planned group holidays for friends, clubs, families and communities who want to travel together without the chaos.",
+    hero_image:
+      "https://images.unsplash.com/photo-1529156069898-49953e39b3ac?auto=format&fit=crop&w=2000&q=90",
+    secondary_heading: "Popular Group Destinations",
+    section_heading: "Destinations made for shared adventures.",
+    section_text:
+      "From beaches and cities to mountains and royal escapes, these are some of the easiest and most exciting destinations to enjoy as a group.",
+    cta_eyebrow: "Plan your group trip",
+    cta_heading: "Travelling together should feel easy.",
+    cta_text:
+      "Share your group size, dates, budget and destination ideas. We’ll help build a trip that works for everyone.",
+    cta_label: "Plan Group Tour",
+  });
+  const [whatsapp, setWhatsapp] = useState("919418041414");
+
+  useEffect(() => {
+    const loadPageContent = async () => {
+      const [{ data: pageData, error: pageError }, { data: settingsData }] =
+        await Promise.all([
+          supabase.from("page_content").select("content").eq("page_key", "group-tours").single(),
+          supabase.from("site_settings").select("whatsapp").eq("id", 1).maybeSingle(),
+        ]);
+      if (pageError) console.error("Group Tours CMS load failed:", pageError);
+      if (pageData?.content) setPageContent((current) => ({ ...current, ...(pageData.content as Record<string,string>) }));
+      if (settingsData?.whatsapp) setWhatsapp(settingsData.whatsapp);
+    };
+    loadPageContent();
+  }, []);
+
   return (
     <main className="min-h-screen bg-[#fffaf0]">
       {/* Hero */}
       <section className="relative flex min-h-[78vh] items-end overflow-hidden bg-slate-950 text-white">
         <img
-          src="https://images.unsplash.com/photo-1529156069898-49953e39b3ac?auto=format&fit=crop&w=2000&q=90"
+          src={pageContent.hero_image}
           alt="Group travel experience"
           className="absolute inset-0 h-full w-full object-cover"
         />
@@ -63,19 +101,16 @@ export default function GroupToursPage() {
         <div className="relative z-10 mx-auto w-full max-w-7xl px-6 pb-20 pt-36 lg:px-10">
           <div className="max-w-4xl">
             <p className="text-sm font-bold uppercase tracking-[0.35em] text-amber-300">
-              Group Tours
+              {pageContent.hero_eyebrow}
             </p>
 
             <h1 className="mt-5 text-5xl font-bold leading-tight tracking-tight sm:text-6xl md:text-7xl">
-              Better together.
-              <span className="block text-amber-300">
-                Bigger memories, less stress.
-              </span>
+              {pageContent.hero_title}
+              <span className="block text-amber-300">{pageContent.hero_highlight}</span>
             </h1>
 
             <p className="mt-6 max-w-3xl text-lg leading-8 text-slate-200 md:text-xl">
-              Smoothly planned group holidays for friends, clubs, families and
-              communities who want to travel together without the chaos.
+              {pageContent.hero_description}
             </p>
 
             <div className="mt-8 flex flex-wrap gap-3">
@@ -103,18 +138,15 @@ export default function GroupToursPage() {
         <div className="relative mx-auto max-w-7xl px-6 lg:px-10">
           <div className="mx-auto max-w-3xl text-center">
             <p className="text-sm font-bold uppercase tracking-[0.3em] text-amber-500">
-              Popular Group Destinations
+              {pageContent.secondary_heading}
             </p>
 
             <h2 className="mt-4 text-4xl font-bold leading-tight text-slate-950 md:text-5xl">
-              Destinations made for
-              <span className="block text-amber-500">shared adventures.</span>
+              {pageContent.section_heading}
             </h2>
 
             <p className="mt-5 text-lg leading-8 text-slate-600">
-              From beaches and cities to mountains and royal escapes, these are
-              some of the easiest and most exciting destinations to enjoy as a
-              group.
+              {pageContent.section_text}
             </p>
           </div>
 
@@ -228,25 +260,26 @@ export default function GroupToursPage() {
       <section className="bg-slate-950 py-24 text-white">
         <div className="mx-auto max-w-5xl px-6 text-center">
           <p className="text-sm font-bold uppercase tracking-[0.3em] text-amber-300">
-            Plan your group trip
+            {pageContent.cta_eyebrow}
           </p>
 
           <h2 className="mt-4 text-4xl font-bold leading-tight md:text-5xl">
-            Travelling together should feel easy.
+            {pageContent.cta_heading}
           </h2>
 
           <p className="mx-auto mt-6 max-w-2xl text-lg leading-8 text-slate-300">
-            Share your group size, dates, budget and destination ideas. We’ll
-            help build a trip that works for everyone.
+            {pageContent.cta_text}
           </p>
 
           <a
-            href="https://wa.me/919418041414?text=Hi%2C%20I%20would%20like%20to%20plan%20a%20group%20tour."
+            href={`https://wa.me/${whatsapp}?text=${encodeURIComponent(
+              "Hi, I would like to plan a group tour."
+            )}`}
             target="_blank"
             rel="noreferrer"
             className="mt-9 inline-flex items-center gap-3 rounded-full bg-amber-400 px-8 py-4 font-bold text-slate-950 transition-all duration-300 hover:-translate-y-1 hover:bg-amber-300"
           >
-            Plan Group Tour
+            {pageContent.cta_label}
             <span>→</span>
           </a>
         </div>

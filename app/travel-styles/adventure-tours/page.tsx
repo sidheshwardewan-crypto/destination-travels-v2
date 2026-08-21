@@ -1,3 +1,10 @@
+
+
+
+"use client";
+
+import { useEffect, useState } from "react";
+import { supabase } from "@/lib/supabase";
 import Link from "next/link";
 
 const destinations = [
@@ -75,12 +82,46 @@ const experiences = [
 ];
 
 export default function AdventureToursPage() {
+  const [pageContent, setPageContent] = useState({
+    hero_eyebrow: "Adventure Tours",
+    hero_title: "Go further.",
+    hero_highlight: "Come back with stories.",
+    hero_description:
+      "Mountains, oceans, deserts and wild landscapes. Discover journeys designed for travellers who want more than just sightseeing.",
+    hero_image:
+      "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=2200&q=90",
+    secondary_heading: "Popular Adventure Destinations",
+    section_heading: "Choose your next adventure.",
+    section_text:
+      "From mountain escapes to tropical islands and desert experiences, every destination offers a different way to explore.",
+    cta_eyebrow: "Start Exploring",
+    cta_heading: "Ready for something unforgettable?",
+    cta_text:
+      "Tell us where you want to go, who you’re travelling with and what kind of adventure you have in mind.",
+    cta_label: "Plan My Adventure",
+  });
+  const [whatsapp, setWhatsapp] = useState("919418041414");
+
+  useEffect(() => {
+    const loadPageContent = async () => {
+      const [{ data: pageData, error: pageError }, { data: settingsData }] =
+        await Promise.all([
+          supabase.from("page_content").select("content").eq("page_key", "adventure-tours").single(),
+          supabase.from("site_settings").select("whatsapp").eq("id", 1).maybeSingle(),
+        ]);
+      if (pageError) console.error("Adventure Tours CMS load failed:", pageError);
+      if (pageData?.content) setPageContent((current) => ({ ...current, ...(pageData.content as Record<string,string>) }));
+      if (settingsData?.whatsapp) setWhatsapp(settingsData.whatsapp);
+    };
+    loadPageContent();
+  }, []);
+
   return (
     <main className="min-h-screen bg-[#f7f4ee]">
       {/* HERO */}
       <section className="relative flex min-h-[82vh] items-end overflow-hidden bg-slate-950 text-white">
         <img
-          src="https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=2200&q=90"
+          src={pageContent.hero_image}
           alt="Adventure in the mountains"
           className="absolute inset-0 h-full w-full object-cover"
         />
@@ -95,20 +136,17 @@ export default function AdventureToursPage() {
               <span className="h-px w-10 bg-amber-400" />
 
               <p className="text-sm font-bold uppercase tracking-[0.35em] text-amber-300">
-                Adventure Tours
+                {pageContent.hero_eyebrow}
               </p>
             </div>
 
             <h1 className="mt-6 text-5xl font-bold leading-tight tracking-tight sm:text-6xl md:text-7xl">
-              Go further.
-              <span className="block text-amber-300">
-                Come back with stories.
-              </span>
+              {pageContent.hero_title}
+              <span className="block text-amber-300">{pageContent.hero_highlight}</span>
             </h1>
 
             <p className="mt-6 max-w-3xl text-lg leading-8 text-white/80 md:text-xl">
-              Mountains, oceans, deserts and wild landscapes. Discover journeys
-              designed for travellers who want more than just sightseeing.
+              {pageContent.hero_description}
             </p>
 
             <div className="mt-9 flex flex-wrap gap-4">
@@ -124,12 +162,14 @@ export default function AdventureToursPage() {
               </a>
 
               <a
-                href="https://wa.me/919418041414?text=Hi%2C%20I%20would%20like%20to%20plan%20an%20adventure%20holiday."
+                href={`https://wa.me/${whatsapp}?text=${encodeURIComponent(
+              "Hi, I would like to plan an adventure holiday."
+            )}`}
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex items-center rounded-full border border-white/25 bg-white/10 px-8 py-4 font-semibold text-white backdrop-blur-md transition-all duration-300 hover:-translate-y-1 hover:bg-white hover:text-slate-950"
               >
-                Plan My Adventure
+                {pageContent.cta_label}
               </a>
             </div>
 
@@ -163,17 +203,15 @@ export default function AdventureToursPage() {
         <div className="relative mx-auto max-w-7xl px-6 lg:px-10">
           <div className="mx-auto max-w-3xl text-center">
             <p className="text-sm font-bold uppercase tracking-[0.3em] text-amber-600">
-              Popular Adventure Destinations
+              {pageContent.secondary_heading}
             </p>
 
             <h2 className="mt-4 text-4xl font-bold leading-tight text-slate-950 md:text-5xl">
-              Choose your next
-              <span className="block text-amber-600">adventure.</span>
+              {pageContent.section_heading}
             </h2>
 
             <p className="mt-5 text-lg leading-8 text-slate-600">
-              From mountain escapes to tropical islands and desert experiences,
-              every destination offers a different way to explore.
+              {pageContent.section_text}
             </p>
           </div>
 
@@ -340,16 +378,15 @@ export default function AdventureToursPage() {
 
         <div className="relative mx-auto max-w-5xl px-6 text-center">
           <p className="text-sm font-bold uppercase tracking-[0.3em] text-slate-950/60">
-            Start Exploring
+            {pageContent.cta_eyebrow}
           </p>
 
           <h2 className="mt-4 text-4xl font-bold leading-tight md:text-5xl">
-            Ready for something unforgettable?
+            {pageContent.cta_heading}
           </h2>
 
           <p className="mx-auto mt-6 max-w-2xl text-lg leading-8 text-slate-900/70">
-            Tell us where you want to go, who you’re travelling with and what
-            kind of adventure you have in mind.
+            {pageContent.cta_text}
           </p>
 
           <a

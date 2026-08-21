@@ -1,6 +1,8 @@
 "use client";
 
 import { motion } from "framer-motion";
+import { useEffect, useState } from "react";
+import { supabase } from "@/lib/supabase";
 import { usePageTransition } from "@/components/TransitionProvider";
 
 const packages = [
@@ -36,6 +38,49 @@ const packages = [
 
 export default function EuropePage() {
   const { navigate, transitioning } = usePageTransition();
+  const [whatsapp, setWhatsapp] = useState("919418041414");
+  const [content, setContent] = useState({
+    hero_eyebrow: "Europe Collection",
+    hero_title: "Europe, made",
+    hero_highlight: "unforgettable.",
+    hero_description: "From cinematic Spain road trips to classic European journeys, discover holidays built around unforgettable places, stories and experiences.",
+    hero_image: "https://images.unsplash.com/photo-1493707553966-283afac8c358?auto=format&fit=crop&w=2200&q=90",
+    section_heading: "Travel stories worth",
+    section_highlight: "living once.",
+    section_text: "These journeys are completely customisable around your dates, budget, preferred hotels and pace of travel.",
+    secondary_heading: "Featured Europe journeys",
+    signature_eyebrow: "Signature Experience",
+    signature_heading: "Zindagi Na Milegi Dobara",
+    signature_highlight: "Spain Road Trip.",
+    signature_text: "A cinematic journey inspired by freedom, friendship and the thrill of discovering Spain by road.",
+    signature_image: "https://images.unsplash.com/photo-1510414842594-a61c69b5ae57?auto=format&fit=crop&w=1400&q=90",
+    cta_eyebrow: "Explore more",
+    cta_heading: "More journeys are waiting.",
+    cta_text: "Explore domestic and international holidays designed around your travel style.",
+    cta_label: "Back to homepage",
+  });
+
+  useEffect(() => {
+    const loadContent = async () => {
+      const [{ data: pageData, error: pageError }, { data: settingsData }] =
+        await Promise.all([
+          supabase.from("page_content").select("content").eq("page_key", "europe").single(),
+          supabase.from("site_settings").select("whatsapp").eq("id", 1).maybeSingle(),
+        ]);
+
+      if (pageError) {
+        console.error("Europe CMS load failed:", pageError);
+      }
+
+      if (pageData?.content) {
+        setContent((current) => ({ ...current, ...(pageData.content as Record<string, string>) }));
+      }
+
+      if (settingsData?.whatsapp) setWhatsapp(settingsData.whatsapp);
+    };
+
+    loadContent();
+  }, []);
 
   const handleBack = (event: React.MouseEvent<HTMLAnchorElement>) => {
     event.preventDefault();
@@ -51,8 +96,7 @@ export default function EuropePage() {
       <section
         className="relative flex min-h-[78vh] items-end overflow-hidden bg-slate-950 text-white"
         style={{
-          backgroundImage:
-            "url('https://images.unsplash.com/photo-1493707553966-283afac8c358?auto=format&fit=crop&w=2200&q=90')",
+          backgroundImage: `url('${content.hero_image}')`,
           backgroundSize: "cover",
           backgroundPosition: "center",
         }}
@@ -74,18 +118,16 @@ export default function EuropePage() {
             className="max-w-4xl"
           >
             <p className="text-sm font-bold uppercase tracking-[0.35em] text-amber-400">
-              Europe Collection
+              {content.hero_eyebrow}
             </p>
 
             <h1 className="mt-5 text-5xl font-bold leading-tight tracking-tight sm:text-6xl md:text-7xl">
-              Europe, made
-              <span className="block text-amber-400">unforgettable.</span>
+              {content.hero_title}
+              <span className="block text-amber-400">{content.hero_highlight}</span>
             </h1>
 
             <p className="mt-6 max-w-3xl text-lg leading-8 text-slate-200 md:text-xl">
-              From cinematic Spain road trips to classic European journeys,
-              discover holidays built around unforgettable places, stories and
-              experiences.
+              {content.hero_description}
             </p>
 
             <div className="mt-8 flex flex-wrap gap-3">
@@ -115,18 +157,17 @@ export default function EuropePage() {
           <div className="grid gap-10 lg:grid-cols-[1fr_0.8fr] lg:items-end">
             <div>
               <p className="text-sm font-bold uppercase tracking-[0.3em] text-amber-600">
-                Featured Europe journeys
+                {content.secondary_heading}
               </p>
 
               <h2 className="mt-4 max-w-4xl text-4xl font-bold leading-tight tracking-[-0.035em] text-slate-950 sm:text-5xl lg:text-6xl">
-                Travel stories worth
-                <span className="block text-amber-500">living once.</span>
+                {content.section_heading}
+                <span className="block text-amber-500">{content.section_highlight}</span>
               </h2>
             </div>
 
             <p className="text-base leading-8 text-slate-600 sm:text-lg">
-              These journeys are completely customisable around your dates,
-              budget, preferred hotels and pace of travel.
+              {content.section_text}
             </p>
           </div>
 
@@ -205,7 +246,7 @@ export default function EuropePage() {
                     </div>
 
                     <a
-                      href={`https://wa.me/919418041414?text=${encodeURIComponent(
+                      href={`https://wa.me/${whatsapp}?text=${encodeURIComponent(
                         pkg.whatsapp
                       )}`}
                       target="_blank"
@@ -232,17 +273,16 @@ export default function EuropePage() {
           <div className="grid gap-10 lg:grid-cols-[1.1fr_0.9fr] lg:items-center">
             <div>
               <p className="text-sm font-bold uppercase tracking-[0.3em] text-amber-400">
-                Signature Experience
+                {content.signature_eyebrow}
               </p>
 
               <h2 className="mt-4 text-4xl font-bold leading-tight tracking-tight sm:text-5xl">
-                Zindagi Na Milegi Dobara
-                <span className="block text-amber-400">Spain Road Trip.</span>
+                {content.signature_heading}
+                <span className="block text-amber-400">{content.signature_highlight}</span>
               </h2>
 
               <p className="mt-6 max-w-2xl text-lg leading-8 text-slate-300">
-                A cinematic journey inspired by freedom, friendship and the
-                thrill of discovering Spain by road.
+                {content.signature_text}
               </p>
 
               <div className="mt-8 grid gap-4 sm:grid-cols-2">
@@ -267,7 +307,7 @@ export default function EuropePage() {
 
             <div className="relative overflow-hidden rounded-[2rem]">
               <img
-                src="https://images.unsplash.com/photo-1510414842594-a61c69b5ae57?auto=format&fit=crop&w=1400&q=90"
+                src={content.signature_image}
                 alt="Spain road trip experience"
                 className="h-[520px] w-full object-cover"
               />
@@ -292,16 +332,15 @@ export default function EuropePage() {
       <section className="bg-white py-20">
         <div className="mx-auto max-w-5xl px-6 text-center">
           <p className="text-sm font-bold uppercase tracking-[0.3em] text-amber-500">
-            Explore more
+            {content.cta_eyebrow}
           </p>
 
           <h2 className="mt-4 text-4xl font-bold text-slate-950 md:text-5xl">
-            More journeys are waiting.
+            {content.cta_heading}
           </h2>
 
           <p className="mx-auto mt-5 max-w-2xl text-lg leading-8 text-slate-600">
-            Explore domestic and international holidays designed around your
-            travel style.
+            {content.cta_text}
           </p>
 
           <a
@@ -309,7 +348,7 @@ export default function EuropePage() {
             onClick={handleBack}
             className="mt-8 inline-flex items-center gap-3 rounded-full bg-amber-400 px-7 py-4 font-bold text-slate-950 transition-all duration-300 hover:-translate-y-1 hover:bg-amber-300"
           >
-            Back to homepage
+            {content.cta_label}
             <span>→</span>
           </a>
         </div>
