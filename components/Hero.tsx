@@ -4,6 +4,7 @@ import { motion } from "framer-motion";
 import { useEffect, useState } from "react";
 import HomeTripPlanner from "@/components/HomeTripPlanner";
 import { usePageTransition } from "@/components/TransitionProvider";
+import { supabase } from "@/lib/supabase";
 
 const highlights = [
   {
@@ -59,9 +60,63 @@ const showcaseSlides = [
   },
 ];
 
+
+type HomepageHeroContent = {
+  hero_eyebrow: string | null;
+  hero_title: string | null;
+  hero_highlight: string | null;
+  hero_subtitle: string | null;
+  hero_primary_cta: string | null;
+  hero_secondary_cta: string | null;
+};
+
+const defaultHeroContent: HomepageHeroContent = {
+  hero_eyebrow: "{heroContent.hero_eyebrow}",
+  hero_title: "Travel beyond|the expected.",
+  hero_highlight: "Live the extraordinary.",
+  hero_subtitle:
+    "Thoughtfully designed holidays, handpicked stays and seamless travel experiences—crafted around the way you want to explore the world.",
+  hero_primary_cta: "Explore packages",
+  hero_secondary_cta: "Plan My Holiday",
+};
+
 export default function Hero() {
   const { navigate, transitioning } = usePageTransition();
   const [activeSlide, setActiveSlide] = useState(0);
+  const [heroContent, setHeroContent] = useState<HomepageHeroContent>(defaultHeroContent);
+
+  useEffect(() => {
+    let active = true;
+
+    const loadHomepageContent = async () => {
+      const { data, error } = await supabase
+        .from("homepage_content")
+        .select(
+          "hero_eyebrow, hero_title, hero_highlight, hero_subtitle, hero_primary_cta, hero_secondary_cta"
+        )
+        .eq("id", 1)
+        .maybeSingle();
+
+      if (!active || error || !data) return;
+
+      setHeroContent({
+        hero_eyebrow: data.hero_eyebrow || defaultHeroContent.hero_eyebrow,
+        hero_title: data.hero_title || defaultHeroContent.hero_title,
+        hero_highlight: data.hero_highlight || defaultHeroContent.hero_highlight,
+        hero_subtitle: data.hero_subtitle || defaultHeroContent.hero_subtitle,
+        hero_primary_cta:
+          data.hero_primary_cta || defaultHeroContent.hero_primary_cta,
+        hero_secondary_cta:
+          data.hero_secondary_cta || defaultHeroContent.hero_secondary_cta,
+      });
+    };
+
+    loadHomepageContent();
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     const interval = window.setInterval(() => {
@@ -72,6 +127,12 @@ export default function Hero() {
   }, []);
 
   const currentSlide = showcaseSlides[activeSlide];
+  const titleParts = (heroContent.hero_title || defaultHeroContent.hero_title || "")
+    .split("|")
+    .map((part) => part.trim())
+    .filter(Boolean);
+  const titleLineOne = titleParts[0] || "Travel beyond";
+  const titleLineTwo = titleParts[1] || "";
 
   const handleExplorePackages = (
     event: React.MouseEvent<HTMLAnchorElement>
@@ -246,11 +307,13 @@ export default function Hero() {
               }}
               className="max-w-5xl text-5xl font-bold leading-[0.98] tracking-[-0.045em] sm:text-6xl md:text-7xl lg:text-[5.7rem]"
             >
-              Travel beyond
-              <span className="block text-white/95">the expected.</span>
+              {titleLineOne}
+              {titleLineTwo && (
+                <span className="block text-white/95">{titleLineTwo}</span>
+              )}
 
               <span className="relative mt-3 inline-block bg-gradient-to-r from-amber-300 via-yellow-400 to-amber-500 bg-clip-text pb-3 text-transparent">
-                Live the extraordinary.
+                {heroContent.hero_highlight}
 
                 <motion.span
                   aria-hidden="true"
@@ -286,9 +349,7 @@ export default function Hero() {
               }}
               className="mt-7 max-w-2xl text-base leading-8 text-slate-200 sm:text-lg md:text-xl"
             >
-              Thoughtfully designed holidays, handpicked stays and seamless
-              travel experiences—crafted around the way you want to explore
-              the world.
+              {heroContent.hero_subtitle}
             </motion.p>
 
             {/* CTA section */}
@@ -315,7 +376,7 @@ export default function Hero() {
               >
                 <span className="absolute inset-y-0 -left-24 w-20 skew-x-[-22deg] bg-white/50 blur-md transition-all duration-700 group-hover:left-[125%]" />
 
-                <span className="relative z-10">Explore packages</span>
+                <span className="relative z-10">{heroContent.hero_primary_cta}</span>
 
                 <span className="relative z-10 text-lg transition-transform duration-300 group-hover:translate-x-1">
                   →
