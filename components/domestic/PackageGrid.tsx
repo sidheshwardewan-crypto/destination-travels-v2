@@ -216,7 +216,7 @@ export default function PackageGrid() {
             return (
               <article
                 key={tourPackage.title}
-                className="group overflow-hidden rounded-[2rem] border border-slate-200 bg-white shadow-lg transition-all duration-500 hover:-translate-y-2 hover:shadow-2xl"
+                className="group flex h-full flex-col overflow-hidden rounded-[2rem] border border-slate-200 bg-white shadow-lg transition-all duration-500 hover:-translate-y-2 hover:shadow-2xl"
               >
                 <div className="relative h-72 overflow-hidden">
                   <img
@@ -260,7 +260,7 @@ export default function PackageGrid() {
                   </div>
                 </div>
 
-                <div className="p-6">
+                <div className="flex flex-1 flex-col p-6">
                   <div className="flex flex-wrap gap-2">
                     <span className="rounded-full bg-slate-100 px-3 py-2 text-xs font-medium text-slate-700">
                       📅 {tourPackage.duration}
@@ -286,36 +286,51 @@ export default function PackageGrid() {
                     ))}
                   </div>
 
-                  <div className="mt-7 flex items-end justify-between gap-4 border-t border-slate-200 pt-6">
-                    <div>
-                      <p className="text-xs uppercase tracking-[0.18em] text-slate-500">
-                        Starting from
-                      </p>
+                  <div className="mt-auto border-t border-slate-200 pt-6">
+                    <div className="flex items-end justify-between gap-4">
+                      <div>
+                        <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-slate-400">
+                          Starting from
+                        </p>
 
-                      <p className="mt-1 text-2xl font-bold text-slate-950">
-                        {tourPackage.price}
-                      </p>
+                        <div className="mt-1 flex items-end gap-2">
+                          <p className="text-3xl font-bold tracking-tight text-slate-950">
+                            {tourPackage.price}
+                          </p>
 
-                      <p className="text-xs text-slate-500">per person</p>
-                    </div>
+                          <p className="pb-1 text-xs text-slate-400">
+                            per person
+                          </p>
+                        </div>
+                      </div>
 
-                    <div className="flex flex-col gap-2 sm:flex-row">
                       <a
                         href={tourPackage.href}
-                        className="rounded-full border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-slate-900 transition-all duration-300 hover:-translate-y-1 hover:border-slate-950 hover:bg-slate-950 hover:text-white"
+                        className="group flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-lg text-slate-900 transition-all duration-300 hover:-translate-y-1 hover:border-slate-950 hover:bg-slate-950 hover:text-white"
+                        aria-label={`View ${tourPackage.title}`}
                       >
-                        View trip
+                        <span className="transition-transform duration-300 group-hover:translate-x-0.5">
+                          ↗
+                        </span>
+                      </a>
+                    </div>
+
+                    <div className="mt-5 grid grid-cols-2 gap-3">
+                      <a
+                        href={tourPackage.href}
+                        className="flex min-h-[54px] items-center justify-center rounded-2xl border border-slate-200 bg-white px-4 py-3.5 text-center text-sm font-semibold text-slate-800 transition-all duration-300 hover:-translate-y-0.5 hover:border-slate-950 hover:bg-slate-50"
+                      >
+                        View Package
                       </a>
 
                       <a
-                        href={`https://wa.me/919418041414?text=${encodeURIComponent(
-                          `Hi, I would like to know more about the ${tourPackage.title} package.`
-                        )}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="rounded-full bg-slate-950 px-5 py-3 text-sm font-semibold text-white transition-all duration-300 hover:-translate-y-1 hover:bg-amber-400 hover:text-slate-950"
+                        href={`${tourPackage.href}?planner=open`}
+                        className="group flex min-h-[54px] items-center justify-center gap-2 rounded-2xl bg-slate-950 px-4 py-3.5 text-center text-sm font-semibold text-white shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:bg-amber-400 hover:text-slate-950 hover:shadow-lg"
                       >
-                        Enquire now
+                        Plan This Trip
+                        <span className="transition-transform duration-300 group-hover:translate-x-1">
+                          →
+                        </span>
                       </a>
                     </div>
                   </div>

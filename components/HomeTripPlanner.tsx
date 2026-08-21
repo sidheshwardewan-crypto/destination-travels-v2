@@ -192,6 +192,7 @@ export default function HomeTripPlanner() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
   const [submitted, setSubmitted] = useState(false);
+  const [requestedDestination, setRequestedDestination] = useState("");
 
   const today = useMemo(() => {
     const currentDate = new Date();
@@ -213,6 +214,23 @@ export default function HomeTripPlanner() {
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  useEffect(() => {
+    if (!mounted) return;
+
+    const params = new URLSearchParams(window.location.search);
+    const destinationFromUrl = params.get("destination")?.trim() || "";
+    const shouldOpenPlanner = params.get("planner") === "open";
+
+    if (!shouldOpenPlanner) return;
+
+    resetPlanner();
+    setRequestedDestination(destinationFromUrl);
+    setOpen(true);
+
+    const cleanUrl = `${window.location.pathname}${window.location.hash}`;
+    window.history.replaceState({}, "", cleanUrl);
+  }, [mounted]);
 
   useEffect(() => {
     if (!open) return;
@@ -258,6 +276,7 @@ export default function HomeTripPlanner() {
 
   const openPlanner = () => {
     resetPlanner();
+    setRequestedDestination("");
     setOpen(true);
   };
 
@@ -393,6 +412,7 @@ Please suggest the most suitable destinations and packages for me.`;
       buildTravelSummary(false);
 
     const message = `Travel Vibe Enquiry
+Destination: ${requestedDestination || "Open to suggestions"}
 Vibe: ${selectedVibe}
 Adults: ${adults}
 Children: ${children}
@@ -409,7 +429,7 @@ Preferences: ${preferenceText}`;
       name: name.trim(),
       email: email.trim(),
       phone: phone.trim(),
-      destination: "Travel Vibe",
+      destination: requestedDestination || "Travel Vibe",
       travel_date: travelDateValue,
       travelers: String(totalTravellers),
       message,

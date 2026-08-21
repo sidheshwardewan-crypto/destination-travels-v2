@@ -103,6 +103,20 @@ export default function TripPlanner({
   }, []);
 
   useEffect(() => {
+    if (!mounted) return;
+
+    const params = new URLSearchParams(window.location.search);
+    const shouldOpenPlanner = params.get("planner") === "open";
+
+    if (shouldOpenPlanner) {
+      setIsOpen(true);
+
+      const cleanUrl = window.location.pathname;
+      window.history.replaceState({}, "", cleanUrl);
+    }
+  }, [mounted]);
+
+  useEffect(() => {
     if (!isOpen) return;
 
     const closeOnEscape = (event: KeyboardEvent) => {
