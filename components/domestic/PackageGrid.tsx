@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { supabase } from "@/lib/supabase";
 
 const WISHLIST_KEY = "destination-travels-wishlist";
 
-const packages = [
+const fallbackPackages = [
   {
     destination: "Himachal Pradesh",
     title: "Enchanting Himachal",
@@ -57,9 +58,71 @@ type WishlistItem = {
   mood: string;
 };
 
+type PackageCard = (typeof fallbackPackages)[number];
+
 export default function PackageGrid() {
+  const [packages, setPackages] =
+    useState<PackageCard[]>(fallbackPackages);
   const [wishlist, setWishlist] = useState<WishlistItem[]>([]);
   const [wishlistReady, setWishlistReady] = useState(false);
+
+  useEffect(() => {
+    const loadPackages = async () => {
+      const { data, error } = await supabase
+        .from("packages")
+        .select("slug,name,image,duration,price,ideal_for,highlights,published")
+        .eq("category", "domestic")
+        .eq("published", true);
+
+      if (error || !data) {
+        console.error("Could not load domestic package cards:", error);
+        return;
+      }
+
+      setPackages((current) =>
+        current.map((card) => {
+          const slug = card.href.split("/").pop();
+          const item = data.find((row) => row.slug === slug);
+
+          if (!item) return card;
+
+          const simpleHighlights = Array.isArray(item.highlights)
+            ? item.highlights
+                .map((highlight) => {
+                  if (typeof highlight === "string") return highlight;
+                  if (
+                    highlight &&
+                    typeof highlight === "object" &&
+                    "title" in highlight
+                  ) {
+                    return String(
+                      (highlight as { title?: string }).title || ""
+                    );
+                  }
+                  return "";
+                })
+                .filter(Boolean)
+                .slice(0, 3)
+            : card.highlights;
+
+          return {
+            ...card,
+            destination: item.name || card.destination,
+            duration: item.duration || card.duration,
+            price: item.price || card.price,
+            idealFor: item.ideal_for || card.idealFor,
+            image: item.image || card.image,
+            highlights:
+              simpleHighlights.length > 0
+                ? simpleHighlights
+                : card.highlights,
+          };
+        })
+      );
+    };
+
+    loadPackages();
+  }, []);
 
   useEffect(() => {
     try {
@@ -77,7 +140,7 @@ export default function PackageGrid() {
     }
   }, []);
 
-  const toggleWishlist = (tourPackage: (typeof packages)[number]) => {
+  const toggleWishlist = (tourPackage: PackageCard) => {
     if (!wishlistReady) return;
 
     const isSaved = wishlist.some(

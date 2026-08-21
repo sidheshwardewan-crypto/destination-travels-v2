@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { supabase } from "@/lib/supabase";
 
-const destinations = [
+const fallbackDestinations = [
   {
     name: "Dubai",
     title: "Luxury Dubai",
@@ -129,9 +130,49 @@ type WishlistItem = {
 
 const WISHLIST_KEY = "destination-travels-wishlist";
 
+type DestinationCard = (typeof fallbackDestinations)[number];
+
 export default function InternationalToursPage() {
+  const [destinations, setDestinations] =
+    useState<DestinationCard[]>(fallbackDestinations);
   const [wishlist, setWishlist] = useState<WishlistItem[]>([]);
   const [wishlistReady, setWishlistReady] = useState(false);
+
+  useEffect(() => {
+    const loadPackages = async () => {
+      const { data, error } = await supabase
+        .from("packages")
+        .select("slug,name,tagline,image,description,duration,price,published")
+        .eq("category", "international")
+        .eq("published", true);
+
+      if (error || !data) {
+        console.error("Could not load international package cards:", error);
+        return;
+      }
+
+      setDestinations((current) =>
+        current.map((card) => {
+          const slug = card.href.split("/").pop();
+          const pkg = data.find((item) => item.slug === slug);
+
+          if (!pkg) return card;
+
+          return {
+            ...card,
+            name: pkg.name || card.name,
+            title: pkg.name || card.title,
+            duration: pkg.duration || card.duration,
+            description: pkg.description || pkg.tagline || card.description,
+            price: pkg.price || card.price,
+            image: pkg.image || card.image,
+          };
+        })
+      );
+    };
+
+    loadPackages();
+  }, []);
 
   useEffect(() => {
     try {
@@ -148,7 +189,7 @@ export default function InternationalToursPage() {
     }
   }, []);
 
-  const toggleWishlist = (destination: (typeof destinations)[number]) => {
+  const toggleWishlist = (destination: DestinationCard) => {
     if (!wishlistReady) return;
 
     const isSaved = wishlist.some((item) => item.href === destination.href);

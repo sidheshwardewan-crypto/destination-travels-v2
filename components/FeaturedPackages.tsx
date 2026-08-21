@@ -3,8 +3,9 @@
 import { motion } from "framer-motion";
 import { useEffect, useState } from "react";
 import { usePageTransition } from "@/components/TransitionProvider";
+import { supabase } from "@/lib/supabase";
 
-const packages = [
+const fallbackPackages = [
   {
     destination: "Himachal Pradesh",
     title: "Enchanting Himachal",
@@ -110,14 +111,58 @@ const cardVariants = {
 };
 
 
-type WishlistItem = (typeof packages)[number];
+type PackageCard = (typeof fallbackPackages)[number];
+type WishlistItem = PackageCard;
 
 const WISHLIST_KEY = "destination-travels-wishlist";
 
 export default function FeaturedPackages() {
   const { navigate, transitioning } = usePageTransition();
+  const [packages, setPackages] =
+    useState<PackageCard[]>(fallbackPackages);
   const [wishlist, setWishlist] = useState<string[]>([]);
   const [wishlistReady, setWishlistReady] = useState(false);
+
+  useEffect(() => {
+    const loadPackages = async () => {
+      const { data, error } = await supabase
+        .from("packages")
+        .select("slug,category,name,image,duration,price,published")
+        .eq("published", true);
+
+      if (error || !data) {
+        console.error("Could not load featured packages:", error);
+        return;
+      }
+
+      setPackages((current) =>
+        current.map((card) => {
+          const slug = card.href.split("/").pop();
+          const category = card.href.startsWith("/domestic/")
+            ? "domestic"
+            : "international";
+
+          const pkg = data.find(
+            (item) =>
+              item.slug === slug &&
+              item.category === category
+          );
+
+          if (!pkg) return card;
+
+          return {
+            ...card,
+            destination: pkg.name || card.destination,
+            duration: pkg.duration || card.duration,
+            price: pkg.price || card.price,
+            image: pkg.image || card.image,
+          };
+        })
+      );
+    };
+
+    loadPackages();
+  }, []);
 
   useEffect(() => {
     try {

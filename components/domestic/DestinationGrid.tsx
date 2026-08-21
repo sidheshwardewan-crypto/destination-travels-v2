@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { supabase } from "@/lib/supabase";
 
 const WISHLIST_KEY = "destination-travels-wishlist";
 
-const destinations = [
+const fallbackDestinations = [
   {
     name: "Himachal Pradesh",
     tagline: "Mountains, valleys and peaceful escapes",
@@ -80,6 +81,8 @@ const destinations = [
   },
 ];
 
+type DestinationCard = (typeof fallbackDestinations)[number];
+
 type WishlistItem = {
   destination: string;
   title: string;
@@ -92,7 +95,44 @@ type WishlistItem = {
 };
 
 export default function DestinationGrid() {
+  const [destinations, setDestinations] =
+    useState<DestinationCard[]>(fallbackDestinations);
   const [wishlist, setWishlist] = useState<WishlistItem[]>([]);
+
+  useEffect(() => {
+    const loadPackages = async () => {
+      const { data, error } = await supabase
+        .from("packages")
+        .select("slug,name,tagline,image,duration,price,published")
+        .eq("category", "domestic")
+        .eq("published", true);
+
+      if (error || !data) {
+        console.error("Could not load domestic destination cards:", error);
+        return;
+      }
+
+      setDestinations((current) =>
+        current.map((card) => {
+          const slug = card.href.split("/").pop();
+          const pkg = data.find((item) => item.slug === slug);
+
+          if (!pkg) return card;
+
+          return {
+            ...card,
+            name: pkg.name || card.name,
+            tagline: pkg.tagline || card.tagline,
+            image: pkg.image || card.image,
+            duration: pkg.duration || card.duration,
+            price: pkg.price || card.price,
+          };
+        })
+      );
+    };
+
+    loadPackages();
+  }, []);
 
   useEffect(() => {
     try {
@@ -112,7 +152,7 @@ export default function DestinationGrid() {
 
   const toggleWishlist = (
     event: React.MouseEvent<HTMLButtonElement>,
-    destination: (typeof destinations)[number]
+    destination: DestinationCard
   ) => {
     event.preventDefault();
     event.stopPropagation();
@@ -198,7 +238,7 @@ export default function DestinationGrid() {
 
             return (
               <Link
-                key={destination.name}
+                key={destination.href}
                 href={destination.href}
                 className={`group relative isolate overflow-hidden rounded-[2rem] bg-slate-900 shadow-lg transition-all duration-500 hover:-translate-y-2 hover:shadow-2xl ${destination.size}`}
               >
