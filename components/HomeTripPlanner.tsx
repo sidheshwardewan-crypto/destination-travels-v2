@@ -275,9 +275,14 @@ export default function HomeTripPlanner() {
   };
 
   const openPlanner = () => {
-    resetPlanner();
-    setRequestedDestination("");
-    setOpen(true);
+  resetPlanner();
+  setRequestedDestination("");
+  setOpen(true);
+
+  if (typeof window !== "undefined" && "gtag" in window) {
+    (window as any).gtag("event", "travel_vibe_open");
+  }
+
   };
 
   const closePlanner = () => {
@@ -445,8 +450,17 @@ Preferences: ${preferenceText}`;
       return;
     }
 
-    setSubmitted(true);
-    setIsSubmitting(false);
+   // Track successful enquiry in Google Analytics
+if (typeof window !== "undefined" && "gtag" in window) {
+  (window as any).gtag("event", "generate_lead", {
+    event_category: "Travel Vibe",
+    event_label: selectedVibe,
+    destination: requestedDestination || "Open to suggestions",
+  });
+}
+
+setSubmitted(true);
+setIsSubmitting(false);
   };
 
   const openWhatsApp = (skipPreferences = false) => {
