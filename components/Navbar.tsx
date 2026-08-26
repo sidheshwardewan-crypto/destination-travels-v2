@@ -1,4 +1,3 @@
-
 "use client";
 
 import Link from "next/link";
@@ -18,6 +17,10 @@ const navLinks = [
   {
     name: "International",
     href: "/international",
+  },
+  {
+    name: "Hot Deals",
+    href: "/hot-deals",
   },
   {
     name: "Educational Tours",

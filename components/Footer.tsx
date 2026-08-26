@@ -107,10 +107,10 @@ export default function Footer() {
         .eq("id", 1)
         .maybeSingle();
 
-      if (error) {
-        console.error("Footer settings load failed:", error);
-        return;
-      }
+    if (error) {
+  console.warn("Footer settings load failed:", error.message);
+  return;
+}
 
       if (data) {
         setSettings((current) => ({

@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
@@ -9,6 +8,7 @@ type Tab =
   | "overview"
   | "enquiries"
   | "packages"
+  | "hot_deals"
   | "homepage"
   | "pages"
   | "testimonials"
@@ -70,6 +70,54 @@ type PackageForm = {
   inclusions: string;
   highlights: string;
   published: boolean;
+};
+
+type HotDeal = {
+  id: number;
+  destination: string;
+  title: string;
+  price: string;
+  duration: string | null;
+  departure_from: string | null;
+  hotel: string | null;
+  room: string | null;
+  validity: string | null;
+  image_url: string | null;
+  spotlight_badge: string | null;
+  promo_label: string | null;
+  hero_line: string | null;
+  cta_text: string | null;
+  flights_included: boolean;
+  breakfast_included: boolean;
+  private_transfers: boolean;
+  highlights: string[] | null;
+  featured: boolean;
+  active: boolean;
+  sort_order: number;
+  created_at: string;
+};
+
+type HotDealForm = {
+  destination: string;
+  title: string;
+  price: string;
+  duration: string;
+  departure_from: string;
+  hotel: string;
+  room: string;
+  validity: string;
+  image_url: string;
+  spotlight_badge: string;
+  promo_label: string;
+  hero_line: string;
+  cta_text: string;
+  flights_included: boolean;
+  breakfast_included: boolean;
+  private_transfers: boolean;
+  highlights: string;
+  featured: boolean;
+  active: boolean;
+  sort_order: number;
 };
 
 type HomepageContent = {
@@ -154,6 +202,29 @@ const emptyPackageForm: PackageForm = {
   published: true,
 };
 
+const emptyHotDealForm: HotDealForm = {
+  destination: "",
+  title: "",
+  price: "",
+  duration: "",
+  departure_from: "",
+  hotel: "",
+  room: "",
+  validity: "",
+  image_url: "",
+  spotlight_badge: "HOT RIGHT NOW",
+  promo_label: "ALL-INCLUSIVE ESCAPE",
+  hero_line: "Flights · Breakfast · Private transfers · Experiences",
+  cta_text: "EXPLORE DEAL",
+  flights_included: true,
+  breakfast_included: true,
+  private_transfers: true,
+  highlights: "",
+  featured: true,
+  active: true,
+  sort_order: 0,
+};
+
 const emptyHomepage: HomepageContent = {
   id: 1,
   hero_eyebrow: "",
@@ -196,6 +267,7 @@ const navItems: { id: Tab; label: string; icon: string }[] = [
   { id: "overview", label: "Overview", icon: "⌂" },
   { id: "enquiries", label: "Enquiries", icon: "✉" },
   { id: "packages", label: "Packages", icon: "✦" },
+  { id: "hot_deals", label: "Hot Deals", icon: "🔥" },
   { id: "homepage", label: "Homepage", icon: "◆" },
   { id: "pages", label: "Other Pages", icon: "▤" },
   { id: "testimonials", label: "Testimonials", icon: "★" },
@@ -225,6 +297,14 @@ export default function AdminDashboardPage() {
   const [packageForm, setPackageForm] = useState<PackageForm>(emptyPackageForm);
   const [packageSaving, setPackageSaving] = useState(false);
   const [packageError, setPackageError] = useState("");
+
+  const [hotDeals, setHotDeals] = useState<HotDeal[]>([]);
+  const [hotDealsLoading, setHotDealsLoading] = useState(true);
+  const [hotDealEditorOpen, setHotDealEditorOpen] = useState(false);
+  const [editingHotDealId, setEditingHotDealId] = useState<number | null>(null);
+  const [hotDealForm, setHotDealForm] = useState<HotDealForm>(emptyHotDealForm);
+  const [hotDealSaving, setHotDealSaving] = useState(false);
+  const [hotDealMessage, setHotDealMessage] = useState("");
 
   const [homepage, setHomepage] = useState<HomepageContent>(emptyHomepage);
   const [homepageSaving, setHomepageSaving] = useState(false);
@@ -274,6 +354,7 @@ export default function AdminDashboardPage() {
       const [
         enquiryResult,
         packageResult,
+        hotDealResult,
         homepageResult,
         testimonialsResult,
         settingsResult,
@@ -283,6 +364,7 @@ export default function AdminDashboardPage() {
       ] = await Promise.all([
         supabase.from("enquiries").select("*").order("created_at", { ascending: false }),
         supabase.from("packages").select("*").order("created_at", { ascending: false }),
+        supabase.from("hot_deals").select("*").order("sort_order", { ascending: true }).order("created_at", { ascending: false }),
         supabase.from("homepage_content").select("*").eq("id", 1).maybeSingle(),
         supabase.from("testimonials").select("*").order("sort_order", { ascending: true }),
         supabase.from("site_settings").select("*").eq("id", 1).maybeSingle(),
@@ -306,6 +388,14 @@ export default function AdminDashboardPage() {
         setPackages(packageResult.data ?? []);
       }
       setPackagesLoading(false);
+
+      if (hotDealResult.error) {
+        console.error(hotDealResult.error);
+        setHotDealMessage(`Could not load hot deals: ${hotDealResult.error.message}`);
+      } else {
+        setHotDeals(hotDealResult.data ?? []);
+      }
+      setHotDealsLoading(false);
 
       if (!homepageResult.error && homepageResult.data) {
         setHomepage(homepageResult.data);
@@ -548,6 +638,108 @@ export default function AdminDashboardPage() {
     }
 
     setPackages((current) => current.filter((pkg) => pkg.id !== item.id));
+  };
+
+  const openNewHotDeal = () => {
+    setEditingHotDealId(null);
+    setHotDealForm({ ...emptyHotDealForm, sort_order: hotDeals.length });
+    setHotDealMessage("");
+    setHotDealEditorOpen(true);
+  };
+
+  const openEditHotDeal = (item: HotDeal) => {
+    setEditingHotDealId(item.id);
+    setHotDealForm({
+      destination: item.destination ?? "",
+      title: item.title ?? "",
+      price: item.price ?? "",
+      duration: item.duration ?? "",
+      departure_from: item.departure_from ?? "",
+      hotel: item.hotel ?? "",
+      room: item.room ?? "",
+      validity: item.validity ?? "",
+      image_url: item.image_url ?? "",
+      spotlight_badge: item.spotlight_badge ?? "HOT RIGHT NOW",
+      promo_label: item.promo_label ?? "ALL-INCLUSIVE ESCAPE",
+      hero_line: item.hero_line ?? "",
+      cta_text: item.cta_text ?? "EXPLORE DEAL",
+      flights_included: item.flights_included ?? false,
+      breakfast_included: item.breakfast_included ?? false,
+      private_transfers: item.private_transfers ?? false,
+      highlights: Array.isArray(item.highlights) ? item.highlights.join("\n") : "",
+      featured: item.featured ?? true,
+      active: item.active ?? true,
+      sort_order: item.sort_order ?? 0,
+    });
+    setHotDealMessage("");
+    setHotDealEditorOpen(true);
+  };
+
+  const saveHotDeal = async () => {
+    if (!hotDealForm.destination.trim() || !hotDealForm.title.trim() || !hotDealForm.price.trim()) {
+      setHotDealMessage("Destination, title and starting price are required.");
+      return;
+    }
+
+    setHotDealSaving(true);
+    setHotDealMessage("");
+
+    const payload = {
+      destination: hotDealForm.destination.trim(),
+      title: hotDealForm.title.trim(),
+      price: hotDealForm.price.trim(),
+      duration: hotDealForm.duration.trim() || null,
+      departure_from: hotDealForm.departure_from.trim() || null,
+      hotel: hotDealForm.hotel.trim() || null,
+      room: hotDealForm.room.trim() || null,
+      validity: hotDealForm.validity.trim() || null,
+      image_url: hotDealForm.image_url.trim() || null,
+      spotlight_badge: hotDealForm.spotlight_badge.trim() || null,
+      promo_label: hotDealForm.promo_label.trim() || null,
+      hero_line: hotDealForm.hero_line.trim() || null,
+      cta_text: hotDealForm.cta_text.trim() || null,
+      flights_included: hotDealForm.flights_included,
+      breakfast_included: hotDealForm.breakfast_included,
+      private_transfers: hotDealForm.private_transfers,
+      highlights: hotDealForm.highlights.split("\n").map((item) => item.trim()).filter(Boolean),
+      featured: hotDealForm.featured,
+      active: hotDealForm.active,
+      sort_order: Number(hotDealForm.sort_order) || 0,
+    };
+
+    try {
+      if (editingHotDealId) {
+        const { data, error } = await supabase.from("hot_deals").update(payload).eq("id", editingHotDealId).select().single();
+        if (error) throw error;
+        setHotDeals((current) => current.map((item) => item.id === editingHotDealId ? data : item).sort((a,b) => a.sort_order - b.sort_order));
+        setHotDealMessage("Hot deal updated.");
+      } else {
+        const { data, error } = await supabase.from("hot_deals").insert(payload).select().single();
+        if (error) throw error;
+        setHotDeals((current) => [...current, data].sort((a,b) => a.sort_order - b.sort_order));
+        setHotDealMessage("Hot deal added.");
+      }
+      setHotDealEditorOpen(false);
+      setEditingHotDealId(null);
+      setHotDealForm(emptyHotDealForm);
+    } catch (error: any) {
+      console.error(error);
+      setHotDealMessage(`Could not save hot deal: ${error?.message || "Unknown error"}`);
+    } finally {
+      setHotDealSaving(false);
+    }
+  };
+
+  const deleteHotDeal = async (item: HotDeal) => {
+    if (!window.confirm(`Delete ${item.title} permanently?`)) return;
+    const { error } = await supabase.from("hot_deals").delete().eq("id", item.id);
+    if (error) {
+      console.error(error);
+      setHotDealMessage(`Could not delete hot deal: ${error.message}`);
+      return;
+    }
+    setHotDeals((current) => current.filter((deal) => deal.id !== item.id));
+    setHotDealMessage("Hot deal deleted.");
   };
 
   const saveHomepage = async () => {
@@ -1011,6 +1203,7 @@ export default function AdminDashboardPage() {
                 <Panel title="Quick actions" eyebrow="Manage website">
                   <div className="grid gap-3">
                     <QuickAction label="Add package" onClick={() => { setActiveTab("packages"); openNewPackage(); }} />
+                    <QuickAction label="Add hot deal" onClick={() => { setActiveTab("hot_deals"); openNewHotDeal(); }} />
                     <QuickAction label="Edit homepage" onClick={() => setActiveTab("homepage")} />
                     <QuickAction label="Add testimonial" onClick={() => { setActiveTab("testimonials"); openNewTestimonial(); }} />
                     <QuickAction label="Update contact info" onClick={() => setActiveTab("settings")} />
@@ -1181,6 +1374,48 @@ export default function AdminDashboardPage() {
                                 <button type="button" onClick={() => deletePackage(item)} className="rounded-full border border-rose-400/20 bg-rose-500/10 px-4 py-2 text-xs font-bold text-rose-300 hover:bg-rose-500/20">Delete</button>
                               </div>
                             </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            </section>
+          )}
+
+          {activeTab === "hot_deals" && (
+            <section className="py-8">
+              <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-[0.2em] text-amber-300">Limited-time offers</p>
+                  <h2 className="mt-2 text-3xl font-bold">Hot Deals</h2>
+                  <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-400">Add short-term offers here. Mark a deal Featured to show it on the homepage, or switch Active off when the offer expires.</p>
+                </div>
+                <button type="button" onClick={openNewHotDeal} className="rounded-full bg-amber-300 px-6 py-3 text-sm font-bold text-slate-950 hover:bg-amber-200">+ Add Hot Deal</button>
+              </div>
+
+              {hotDealMessage && <p className="mt-5 rounded-2xl border border-amber-300/20 bg-amber-300/10 px-5 py-4 text-sm font-semibold text-amber-200">{hotDealMessage}</p>}
+
+              <div className="mt-7 overflow-hidden rounded-[2rem] border border-white/10 bg-white/[0.04]">
+                {hotDealsLoading ? (
+                  <div className="p-10 text-center text-slate-400">Loading hot deals...</div>
+                ) : hotDeals.length === 0 ? (
+                  <div className="p-10 text-center"><p className="font-bold">No hot deals yet.</p><p className="mt-2 text-sm text-slate-500">Add your first limited-time offer when you get a strong deal.</p></div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full min-w-[980px] text-left">
+                      <thead className="border-b border-white/10 bg-white/[0.04]"><tr className="text-xs font-bold uppercase tracking-[0.14em] text-slate-500"><th className="px-6 py-4">Offer</th><th className="px-6 py-4">Price</th><th className="px-6 py-4">Travel</th><th className="px-6 py-4">Validity</th><th className="px-6 py-4">Homepage</th><th className="px-6 py-4">Status</th><th className="px-6 py-4">Actions</th></tr></thead>
+                      <tbody>
+                        {hotDeals.map((item) => (
+                          <tr key={item.id} className="border-b border-white/[0.06] last:border-b-0">
+                            <td className="px-6 py-5"><div className="flex items-center gap-4"><div className="h-14 w-20 overflow-hidden rounded-xl border border-white/10 bg-slate-950">{item.image_url ? <img src={item.image_url} alt={item.destination} className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-xs text-slate-600">No image</div>}</div><div><p className="font-bold">{item.title}</p><p className="mt-1 text-xs text-slate-500">{item.destination}{item.departure_from ? ` · Ex ${item.departure_from}` : ""}</p></div></div></td>
+                            <td className="px-6 py-5"><p className="font-bold text-amber-300">{item.price}</p><p className="mt-1 text-xs text-slate-500">Starting price</p></td>
+                            <td className="px-6 py-5 text-sm text-slate-300"><p>{item.duration || "—"}</p><p className="mt-1 text-xs text-slate-500">{item.flights_included ? "Flights included" : "Flights not included"}</p></td>
+                            <td className="px-6 py-5 text-sm text-slate-300">{item.validity || "—"}</td>
+                            <td className="px-6 py-5"><span className={`rounded-full border px-3 py-1.5 text-xs font-bold ${item.featured ? "border-amber-400/20 bg-amber-500/10 text-amber-300" : "border-slate-400/20 bg-slate-500/10 text-slate-300"}`}>{item.featured ? "Featured" : "Not featured"}</span></td>
+                            <td className="px-6 py-5"><span className={`rounded-full border px-3 py-1.5 text-xs font-bold ${item.active ? "border-emerald-400/20 bg-emerald-500/10 text-emerald-300" : "border-slate-400/20 bg-slate-500/10 text-slate-300"}`}>{item.active ? "Active" : "Inactive"}</span></td>
+                            <td className="px-6 py-5"><div className="flex gap-2"><button type="button" onClick={() => openEditHotDeal(item)} className="rounded-full border border-white/10 bg-white/[0.05] px-4 py-2 text-xs font-bold hover:bg-white/10">Edit</button><button type="button" onClick={() => deleteHotDeal(item)} className="rounded-full border border-rose-400/20 bg-rose-500/10 px-4 py-2 text-xs font-bold text-rose-300 hover:bg-rose-500/20">Delete</button></div></td>
                           </tr>
                         ))}
                       </tbody>
@@ -1901,6 +2136,47 @@ export default function AdminDashboardPage() {
         </div>
       )}
 
+      {hotDealEditorOpen && (
+        <div className="fixed inset-0 z-[115] flex items-end justify-center bg-black/75 backdrop-blur-sm sm:items-center sm:p-6" onMouseDown={(event) => { if (event.target === event.currentTarget && !hotDealSaving) setHotDealEditorOpen(false); }}>
+          <div className="max-h-[94vh] w-full max-w-4xl overflow-y-auto rounded-t-[2rem] border border-white/10 bg-[#0b1730] p-6 sm:rounded-[2rem] sm:p-8">
+            <div className="flex items-start justify-between gap-5"><div><p className="text-xs font-bold uppercase tracking-[0.18em] text-amber-300">Hot deal editor</p><h3 className="mt-2 text-3xl font-bold">{editingHotDealId ? "Edit hot deal" : "Add hot deal"}</h3><p className="mt-2 text-sm text-slate-400">Use the starting price you are comfortable advertising. Add your own highlights below.</p></div><button type="button" onClick={() => setHotDealEditorOpen(false)} className="flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-white/[0.05] text-xl">×</button></div>
+
+            <div className="mt-7 grid gap-4 sm:grid-cols-2">
+              <TextField label="Destination *" value={hotDealForm.destination} onChange={(value) => setHotDealForm((f) => ({ ...f, destination: value }))} />
+              <TextField label="Offer title *" value={hotDealForm.title} onChange={(value) => setHotDealForm((f) => ({ ...f, title: value }))} />
+              <TextField label="Starting price *" value={hotDealForm.price} onChange={(value) => setHotDealForm((f) => ({ ...f, price: value }))} />
+              <TextField label="Duration" value={hotDealForm.duration} onChange={(value) => setHotDealForm((f) => ({ ...f, duration: value }))} />
+              <TextField label="Departure from" value={hotDealForm.departure_from} onChange={(value) => setHotDealForm((f) => ({ ...f, departure_from: value }))} />
+              <TextField label="Validity" value={hotDealForm.validity} onChange={(value) => setHotDealForm((f) => ({ ...f, validity: value }))} />
+              <TextField label="Hotel" value={hotDealForm.hotel} onChange={(value) => setHotDealForm((f) => ({ ...f, hotel: value }))} />
+              <TextField label="Room / category" value={hotDealForm.room} onChange={(value) => setHotDealForm((f) => ({ ...f, room: value }))} />
+              <TextField label="Image URL" value={hotDealForm.image_url} onChange={(value) => setHotDealForm((f) => ({ ...f, image_url: value }))} />
+              <TextField label="Sort order" value={String(hotDealForm.sort_order)} onChange={(value) => setHotDealForm((f) => ({ ...f, sort_order: Number(value) || 0 }))} />
+              <TextField label="Spotlight badge" value={hotDealForm.spotlight_badge} onChange={(value) => setHotDealForm((f) => ({ ...f, spotlight_badge: value }))} />
+              <TextField label="Promo label" value={hotDealForm.promo_label} onChange={(value) => setHotDealForm((f) => ({ ...f, promo_label: value }))} />
+              <TextField label="Hero line" value={hotDealForm.hero_line} onChange={(value) => setHotDealForm((f) => ({ ...f, hero_line: value }))} />
+              <TextField label="Hero CTA text" value={hotDealForm.cta_text} onChange={(value) => setHotDealForm((f) => ({ ...f, cta_text: value }))} />
+            </div>
+
+            {hotDealForm.image_url && <div className="mt-5 overflow-hidden rounded-[1.5rem] border border-white/10 bg-slate-950"><img src={hotDealForm.image_url} alt="Hot deal preview" className="h-64 w-full object-cover" /></div>}
+
+            <div className="mt-5"><TextArea label="Your highlights — one per line" value={hotDealForm.highlights} onChange={(value) => setHotDealForm((f) => ({ ...f, highlights: value }))} rows={7} /><p className="mt-2 text-xs leading-5 text-slate-500">Example: Uluwatu Temple · ATV ride with lunch · Kintamani full-day tour · Private airport transfers</p></div>
+
+            <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <HotDealCheckbox label="Flights included" checked={hotDealForm.flights_included} onChange={(checked) => setHotDealForm((f) => ({ ...f, flights_included: checked }))} />
+              <HotDealCheckbox label="Breakfast included" checked={hotDealForm.breakfast_included} onChange={(checked) => setHotDealForm((f) => ({ ...f, breakfast_included: checked }))} />
+              <HotDealCheckbox label="Private transfers" checked={hotDealForm.private_transfers} onChange={(checked) => setHotDealForm((f) => ({ ...f, private_transfers: checked }))} />
+              <HotDealCheckbox label="Featured on homepage" checked={hotDealForm.featured} onChange={(checked) => setHotDealForm((f) => ({ ...f, featured: checked }))} />
+              <HotDealCheckbox label="Active" checked={hotDealForm.active} onChange={(checked) => setHotDealForm((f) => ({ ...f, active: checked }))} />
+            </div>
+
+            {hotDealMessage && <p className="mt-5 text-sm font-semibold text-amber-200">{hotDealMessage}</p>}
+
+            <div className="mt-7 flex justify-end gap-3"><button type="button" onClick={() => setHotDealEditorOpen(false)} className="rounded-full border border-white/10 px-5 py-3 text-sm font-bold text-slate-300">Cancel</button><button type="button" disabled={hotDealSaving} onClick={saveHotDeal} className="rounded-full bg-amber-300 px-6 py-3 text-sm font-bold text-slate-950 disabled:opacity-50">{hotDealSaving ? "Saving..." : "Save Hot Deal"}</button></div>
+          </div>
+        </div>
+      )}
+
       {testimonialOpen && (
         <div className="fixed inset-0 z-[120] flex items-end justify-center bg-black/75 backdrop-blur-sm sm:items-center sm:p-6">
           <div className="w-full max-w-xl rounded-t-[2rem] border border-white/10 bg-[#0b1730] p-6 sm:rounded-[2rem] sm:p-8">
@@ -2047,6 +2323,15 @@ function SelectField({
         <option value="domestic">Domestic</option>
         <option value="international">International</option>
       </select>
+    </label>
+  );
+}
+
+function HotDealCheckbox({ label, checked, onChange }: { label: string; checked: boolean; onChange: (checked: boolean) => void }) {
+  return (
+    <label className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-4">
+      <input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} className="h-5 w-5" />
+      <span className="font-semibold">{label}</span>
     </label>
   );
 }

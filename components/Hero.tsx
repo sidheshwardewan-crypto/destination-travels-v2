@@ -61,6 +61,21 @@ const showcaseSlides = [
 ];
 
 
+type HotDealSpotlight = {
+  id: number;
+  destination: string;
+  title: string;
+  price: string;
+  duration: string | null;
+  flights_included: boolean;
+  breakfast_included: boolean;
+  private_transfers: boolean;
+  spotlight_badge: string | null;
+  promo_label: string | null;
+  hero_line: string | null;
+  cta_text: string | null;
+};
+
 type HomepageHeroContent = {
   hero_eyebrow: string | null;
   hero_title: string | null;
@@ -84,6 +99,8 @@ export default function Hero() {
   const { navigate, transitioning } = usePageTransition();
   const [activeSlide, setActiveSlide] = useState(0);
   const [heroContent, setHeroContent] = useState<HomepageHeroContent>(defaultHeroContent);
+  const [hotDeals, setHotDeals] = useState<HotDealSpotlight[]>([]);
+  const [activeHotDeal, setActiveHotDeal] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -113,6 +130,21 @@ export default function Hero() {
 
     loadHomepageContent();
 
+    const loadHotDeals = async () => {
+      const { data, error } = await supabase
+        .from("hot_deals")
+        .select("id, destination, title, price, duration, flights_included, breakfast_included, private_transfers, spotlight_badge, promo_label, hero_line, cta_text")
+        .eq("active", true)
+        .eq("featured", true)
+        .order("sort_order", { ascending: true });
+
+      if (!active || error) return;
+      setHotDeals(data ?? []);
+      setActiveHotDeal(0);
+    };
+
+    loadHotDeals();
+
     return () => {
       active = false;
     };
@@ -126,7 +158,18 @@ export default function Hero() {
     return () => window.clearInterval(interval);
   }, []);
 
+  useEffect(() => {
+    if (hotDeals.length <= 1) return;
+
+    const interval = window.setInterval(() => {
+      setActiveHotDeal((current) => (current + 1) % hotDeals.length);
+    }, 4500);
+
+    return () => window.clearInterval(interval);
+  }, [hotDeals.length]);
+
   const currentSlide = showcaseSlides[activeSlide];
+  const hotDeal = hotDeals[activeHotDeal] ?? null;
   const titleParts = (heroContent.hero_title || defaultHeroContent.hero_title || "")
     .split("|")
     .map((part) => part.trim())
@@ -351,6 +394,47 @@ export default function Hero() {
             >
               {heroContent.hero_subtitle}
             </motion.p>
+
+            {hotDeal && (
+              <motion.button
+                key={hotDeal.id}
+                type="button"
+                onClick={() => { if (!transitioning) navigate("/hot-deals"); }}
+                initial={{ opacity: 0, y: 24 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.66, duration: 0.75, ease: [0.22, 1, 0.36, 1] }}
+                whileHover={{ y: -3, scale: 1.01 }}
+                className="group relative mt-8 w-full max-w-2xl overflow-hidden rounded-[1.6rem] border border-amber-300/30 bg-slate-950/55 p-[1px] text-left shadow-[0_18px_60px_rgba(251,191,36,0.16)] backdrop-blur-2xl"
+              >
+                <motion.span
+                  aria-hidden="true"
+                  className="absolute inset-y-0 -left-1/3 w-1/3 skew-x-[-18deg] bg-gradient-to-r from-transparent via-amber-200/25 to-transparent blur-xl"
+                  animate={{ left: ["-35%", "135%"] }}
+                  transition={{ duration: 3.8, repeat: Infinity, repeatDelay: 1.5, ease: "easeInOut" }}
+                />
+                <div className="relative rounded-[1.55rem] bg-gradient-to-r from-amber-400/10 via-white/[0.06] to-sky-400/10 px-5 py-4 sm:px-6 sm:py-5">
+                  <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="rounded-full bg-amber-400 px-3 py-1 text-[10px] font-black uppercase tracking-[0.18em] text-slate-950">🔥 {hotDeal.spotlight_badge || "HOT RIGHT NOW"}</span>
+                        <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-amber-200">{hotDeal.destination} · {hotDeal.promo_label || "LIMITED-TIME ESCAPE"}</span>
+                      </div>
+                      <div className="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                        <span className="text-2xl font-black tracking-tight text-white sm:text-3xl">From {hotDeal.price}</span>
+                        <span className="text-xs font-bold uppercase tracking-[0.16em] text-white/65">PP{hotDeal.duration ? ` · ${hotDeal.duration}` : ""}</span>
+                      </div>
+                      <p className="mt-2 text-sm font-semibold text-white/80">
+                        {hotDeal.hero_line || [hotDeal.flights_included && "Flights", hotDeal.breakfast_included && "Breakfast", hotDeal.private_transfers && "Private transfers"].filter(Boolean).join(" · ")}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-3 font-bold text-amber-300">
+                      <span className="text-xs uppercase tracking-[0.14em]">{hotDeal.cta_text || "EXPLORE DEAL"}</span>
+                      <motion.span animate={{ x: [0, 4, 0] }} transition={{ duration: 1.5, repeat: Infinity }} className="flex h-10 w-10 items-center justify-center rounded-full bg-amber-400 text-lg text-slate-950">→</motion.span>
+                    </div>
+                  </div>
+                </div>
+              </motion.button>
+            )}
 
             {/* CTA section */}
             <motion.div
